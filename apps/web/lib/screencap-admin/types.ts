@@ -97,6 +97,8 @@ export type AdminRecordingRow = {
 	views: number;
 	openReports: number;
 	e2ee: boolean;
+	/** True when the share link needs a password. */
+	hasPassword: boolean;
 	hasReporterKey: boolean;
 	recordedWith: RecordedWith;
 };

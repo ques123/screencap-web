@@ -203,6 +203,7 @@ export default async function AdminUserPage({
 											{r.title || "(untitled)"}
 										</span>
 										{r.e2ee && <Chip tone="blue">E2EE</Chip>}
+										{r.hasPassword && <Chip tone="amber">Password</Chip>}
 										<Chip tone={r.public ? "blue" : "gray"}>
 											{r.public ? "Public" : "Private"}
 										</Chip>

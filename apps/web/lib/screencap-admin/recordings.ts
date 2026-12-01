@@ -118,6 +118,11 @@ export async function listRecordings(opts: {
 						Number,
 					),
 				e2ee: videos.e2ee,
+				// Presence only: the password itself is never read here.
+				hasPassword:
+					sql<number>`(${videos.password} IS NOT NULL AND ${videos.password} <> '')`.mapWith(
+						Number,
+					),
 				hasReporterKey:
 					sql<number>`EXISTS (SELECT 1 FROM ${screencapReports} WHERE ${screencapReports.videoId} = ${videos.id} AND ${screencapReports.decryptionKey} IS NOT NULL)`.mapWith(
 						Number,
@@ -155,6 +160,7 @@ export async function listRecordings(opts: {
 				id: String(r.id),
 				ownerId: String(r.ownerId),
 				e2ee: isE2eeVideo(r),
+				hasPassword: Boolean(r.hasPassword),
 				hasReporterKey: Boolean(r.hasReporterKey),
 				recordedWith: toRecordedWith({
 					rwClient,
