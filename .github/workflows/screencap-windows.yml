@@ -33,7 +33,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  TARGET: x86_64-pc-windows-msvc
+  # Not "TARGET": vinxi reads that as its Nitro server preset.
+  WIN_TARGET: x86_64-pc-windows-msvc
   SIGNING_ENDPOINT: https://eus.codesigning.azure.net
   SIGNING_ACCOUNT: dharmaloop-signing
   SIGNING_PROFILE: dharmaloop-public-trust
@@ -51,11 +52,11 @@ jobs:
       - name: Rust setup
         uses: dtolnay/rust-toolchain@1.88.0
         with:
-          targets: ${{ env.TARGET }}
+          targets: ${{ env.WIN_TARGET }}
 
       - uses: ./.github/actions/setup-rust-cache
         with:
-          target: ${{ env.TARGET }}
+          target: ${{ env.WIN_TARGET }}
           prefix-key: v1-rust-release
           save-cache: true
           cache-on-failure: true
@@ -76,19 +77,19 @@ jobs:
             echo "VITE_SERVER_URL=https://screencap.co"
             echo "NEXT_PUBLIC_WEB_URL=https://screencap.co"
             echo "NEXTAUTH_URL=https://screencap.co"
-            echo "RUST_TARGET_TRIPLE=$TARGET"
+            echo "RUST_TARGET_TRIPLE=$WIN_TARGET"
           } >> .env
-          echo "Building Screencap $VERSION for $TARGET"
+          echo "Building Screencap $VERSION for $WIN_TARGET"
 
       - name: Run cap-setup
         shell: bash
         run: bun run cap-setup
         env:
-          RUST_TARGET_TRIPLE: ${{ env.TARGET }}
+          RUST_TARGET_TRIPLE: ${{ env.WIN_TARGET }}
 
       - name: Build desktop binaries
         shell: bash
-        run: ./scripts/build-desktop-binaries.sh "$TARGET"
+        run: ./scripts/build-desktop-binaries.sh "$WIN_TARGET"
 
       # The final link exhausted commit on the 16 GB runner upstream.
       - name: Increase pagefile size
@@ -101,19 +102,19 @@ jobs:
       - name: Build app (first, unsigned bundle)
         working-directory: apps/desktop
         shell: bash
-        run: bun run build:tauri --target "$TARGET" --config src-tauri/tauri.prod.conf.json --config "$NO_UPDATER_CONFIG" --bundles nsis
+        run: bun run build:tauri --target "$WIN_TARGET" --config src-tauri/tauri.prod.conf.json --config "$NO_UPDATER_CONFIG" --bundles nsis
         env:
           # https://github.com/tauri-apps/tauri-action/issues/740
           CI: false
-          RUST_TARGET_TRIPLE: ${{ env.TARGET }}
+          RUST_TARGET_TRIPLE: ${{ env.WIN_TARGET }}
           TURBO_FORCE: true
 
       - name: Stage Windows payload for signing
         shell: pwsh
         run: |
-          ./scripts/windows-release-signing.ps1 -Operation Stage -Target "$env:TARGET" -WorkspaceRoot "$env:GITHUB_WORKSPACE"
+          ./scripts/windows-release-signing.ps1 -Operation Stage -Target "$env:WIN_TARGET" -WorkspaceRoot "$env:GITHUB_WORKSPACE"
           # Restore reads the signed copies from signed-windows-payload/.
-          Copy-Item -Recurse -Force "target/$env:TARGET/release/windows-signing/payload" "signed-windows-payload"
+          Copy-Item -Recurse -Force "target/$env:WIN_TARGET/release/windows-signing/payload" "signed-windows-payload"
 
       - name: Sign payload executables (Azure Artifact Signing)
         uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
@@ -133,19 +134,19 @@ jobs:
 
       - name: Restore and verify signed payload
         shell: pwsh
-        run: ./scripts/windows-release-signing.ps1 -Operation Restore -Target "$env:TARGET" -WorkspaceRoot "$env:GITHUB_WORKSPACE"
+        run: ./scripts/windows-release-signing.ps1 -Operation Restore -Target "$env:WIN_TARGET" -WorkspaceRoot "$env:GITHUB_WORKSPACE"
 
       - name: Rebundle installer from signed executables
         working-directory: apps/desktop
         shell: bash
         run: |
-          rm -f ../../target/$TARGET/release/bundle/nsis/*.exe
-          bun run tauri bundle --target "$TARGET" --bundles nsis --config src-tauri/tauri.prod.conf.json --config "$NO_UPDATER_CONFIG"
+          rm -f ../../target/$WIN_TARGET/release/bundle/nsis/*.exe
+          bun run tauri bundle --target "$WIN_TARGET" --bundles nsis --config src-tauri/tauri.prod.conf.json --config "$NO_UPDATER_CONFIG"
 
       - name: Verify installer contents
         shell: pwsh
         run: |
-          $installers = @(Get-ChildItem -Path "target/$env:TARGET/release/bundle/nsis" -Filter *.exe)
+          $installers = @(Get-ChildItem -Path "target/$env:WIN_TARGET/release/bundle/nsis" -Filter *.exe)
           if ($installers.Count -ne 1) { throw "Expected one NSIS installer, found $($installers.Count)." }
           $sevenZip = Get-Command 7z -ErrorAction Stop
           $requiredFiles = @(
@@ -167,7 +168,7 @@ jobs:
           endpoint: ${{ env.SIGNING_ENDPOINT }}
           signing-account-name: ${{ env.SIGNING_ACCOUNT }}
           certificate-profile-name: ${{ env.SIGNING_PROFILE }}
-          files-folder: ${{ github.workspace }}\target\${{ env.TARGET }}\release\bundle\nsis
+          files-folder: ${{ github.workspace }}\target\${{ env.WIN_TARGET }}\release\bundle\nsis
           files-folder-filter: exe
           file-digest: SHA256
           timestamp-digest: SHA256
@@ -177,7 +178,7 @@ jobs:
       - name: Verify installer signature and signed payload inside it
         shell: pwsh
         run: |
-          $installer = Get-ChildItem -Path "target/$env:TARGET/release/bundle/nsis" -Filter *.exe | Select-Object -First 1
+          $installer = Get-ChildItem -Path "target/$env:WIN_TARGET/release/bundle/nsis" -Filter *.exe | Select-Object -First 1
           $sig = Get-AuthenticodeSignature -FilePath $installer.FullName
           if ($sig.Status -ne "Valid") { throw "Installer signature is $($sig.Status)." }
           if ($sig.SignerCertificate.Subject -notmatch "O=Dharma Loop LLC") {
@@ -187,14 +188,14 @@ jobs:
           Write-Host "Installer: $($installer.Name)"
           Write-Host "Signer:    $($sig.SignerCertificate.Subject)"
           Write-Host "Timestamp: $($sig.TimeStamperCertificate.Subject)"
-          ./scripts/windows-release-signing.ps1 -Operation VerifyInstaller -Target "$env:TARGET" -WorkspaceRoot "$env:GITHUB_WORKSPACE" -InstallerPath $installer.FullName
+          ./scripts/windows-release-signing.ps1 -Operation VerifyInstaller -Target "$env:WIN_TARGET" -WorkspaceRoot "$env:GITHUB_WORKSPACE" -InstallerPath $installer.FullName
 
       - name: Upload signed installer
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: screencap-windows-signed-${{ github.sha }}
           path: |
-            target/${{ env.TARGET }}/release/bundle/nsis/*.exe
-            target/${{ env.TARGET }}/release/windows-signing/payload-manifest.json
+            target/${{ env.WIN_TARGET }}/release/bundle/nsis/*.exe
+            target/${{ env.WIN_TARGET }}/release/windows-signing/payload-manifest.json
           if-no-files-found: error
           retention-days: 14
