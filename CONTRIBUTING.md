@@ -1,66 +1,25 @@
-# Cap Contributor Guide
+# Screencap Contributor Guide
 
-## Introduction
+Screencap is a fork of [Cap](https://github.com/CapSoftware/Cap) by Cap Software and its contributors.
+Most of the recorder comes from their work, and we are grateful for it.
 
-### What is Cap?
+## Bugs and suggestions
 
-Cap is an open source and privacy focused alternative to Loom. It's a video messaging tool that allows you to record, edit and share videos in seconds.
+Report bugs and suggest features for Screencap at
+https://github.com/ques123/screencap-web/issues.
 
-The development of Cap is still in its early stages, so please bare with us as we build out this guide.
+## Improving the recorder
 
-### What is this guide?
+Changes to the recorder itself (capture, encoding, editing, the app's core behaviour) are best
+contributed upstream to [Cap](https://github.com/CapSoftware/Cap), so everyone benefits.
 
-This guide is for anyone who wants to contribute to Cap. It's a work in progress, and will be updated regularly.
+## Building and running
 
-### How can I contribute?
+See "Build it yourself" in [SCREENCAP.md](SCREENCAP.md). It lists the tools for Mac and Windows and
+the build scripts (`scripts/build-from-source.sh` and `scripts/build-from-source.ps1`).
+[README.md](README.md) has the commands for local development of the web app.
 
-There are many ways to contribute to Cap. You can:
+## Licence
 
-- [Report a bug](https://github.com/CapSoftware/cap/issues/new)
-- [Suggest a feature (via Discord)](https://discord.com/invite/y8gdQ3WRN3)
-- Submit a PR
-
-## Running Cap
-
-### Development Requirements
-
-Before anything else, make sure you have the following installed:
-
-- Node Version 20+
-- Rust 1.88.0+
-- Bun 1.4.0
-- Docker ([OrbStack](https://orbstack.dev/) recommended)
-
-### General Setup
-
-Keep the root `react` and `react-dom` development dependencies aligned with `apps/mobile`. They keep Expo native dependencies deduplicated under Bun’s hoisted linker, while the web app retains its separately resolved React version.
-
-Run `bun install`, then run `bun run env-setup` to generate a `.env` file configured for your environment.
-It will ask you which apps you intend to run, whether you'd like to use Docker to run S3 (MinIO) and MySQL locally,
-and allow you to provide overrides as needed.
-
-Then run `bun run cap-setup` to install native dependencies such as FFmpeg.
-
-On Windows, llvm, clang, and VCPKG must be installed.
-On MacOS, cmake must be installed.
-`bun run cap-setup` does not yet install these dependencies for you.
-
-To run both `@cap/desktop` and `@cap/web` together, use `bun run dev`.
-To run only one of them, use `bun run dev:desktop` or `bun run dev:web` respectively.
-
-### `@cap/desktop` (desktop app)
-
-When running `@cap/desktop` from a terminal on macOS,
-you will need to grant permissions (screen recording, microphone, etc.) to the terminal, not the Cap app.
-For example, if you run `bun run dev:desktop` in the macOS `Terminal.app`,
-you will need to grant permissions to it instead of `Cap - Development.app`.
-
-#### Where are my recordings stored?
-
-You can find your recordings at `~/Library/Application Support/so.cap.desktop.dev/recordings` on macOS,
-and `%programfiles%/so.cap.desktop.dev/recordings` on Windows.
-
-### `@cap/web` (cap.so website)
-
-When running `bun run dev` or `bun run dev:web`, a MySQL database and MinIO S3 server will also be using Docker.
-If you want to _only_ run the `@cap/web` NextJS app, `cd` into `./apps/web` and run `bun run dev`.
+The code is licensed under AGPL-3.0, except the `cap-camera*` and `scap-*` crates (MIT) and
+third-party components, which keep their own licences. See [LICENSE](LICENSE) and [ASSETS.md](ASSETS.md).

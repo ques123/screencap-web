@@ -11,7 +11,7 @@
 <p align="center">
 	<a href="https://screencap.co">Website</a>
 	 |
-	<a href="https://screencap.co/download">Download for Mac</a>
+	<a href="https://screencap.co/download">Download</a>
 	 |
 	<a href="SCREENCAP.md#build-it-yourself">Build it yourself</a>
 	 |
@@ -22,7 +22,7 @@
 
 Screencap is a free screen recorder with instant share links, run at [screencap.co](https://screencap.co)
 by Dharma Loop LLC. It is an open-source fork of [Cap](https://github.com/CapSoftware/Cap), and this
-repository is the exact code behind the hosted service and the Mac app.
+repository is the exact code behind the hosted service and the Mac and Windows apps.
 
 ## Features
 
@@ -32,19 +32,21 @@ repository is the exact code behind the hosted service and the Mac app.
 - **Transcripts, titles and summaries.** Bring your own [OpenRouter](https://openrouter.ai) key and pick the models; prices are shown per hour of video. Titles are drafted while you are still recording.
 - **Comments and views.** Viewers can comment and react, and you see how many times a recording was watched.
 - **Private or password-protected links.**
-- **Browser recording** on Windows and Linux, straight from the dashboard.
-- **Free.** No plans, no seats, no upgrade prompts.
+- **Browser recording** from the dashboard in any desktop browser (Chrome or Edge works best).
+- **Optional end-to-end encryption** in the Mac and Windows apps: the key stays in the share link.
+- **Free.** No paid plans.
 
 <img src=".github/readme/how-it-works.jpg" alt="Record, Stop, Share the link">
 
 ## Get started
 
-1. Download the Mac app from [screencap.co/download](https://screencap.co/download) (Apple Silicon or Intel), or record in your browser on Windows and Linux.
+1. Download the Mac app (Apple Silicon or Intel) or the Windows app (Windows 10 and 11, 64-bit) from [screencap.co/download](https://screencap.co/download), or record in your browser (Linux has no app).
+   Mac: macOS 13.1 or later. Windows: Windows 10 or 11, 64-bit.
 2. Sign up at [screencap.co](https://screencap.co).
 3. Record, stop, and paste the link anywhere.
 
 Prefer not to trust our download? [Build the Mac or Windows app yourself](SCREENCAP.md#build-it-yourself) from this
-repository (Windows: `scripts\build-from-source.ps1`); it still signs in to screencap.co.
+repository (Windows: `scripts\build-from-source.ps1`, which wants about 16 GB of RAM or a large pagefile and writes a `.env` file with public settings, no secrets, in the repository root if none exists); it still signs in to screencap.co.
 
 <img src=".github/readme/features.jpg" alt="Screencap features">
 

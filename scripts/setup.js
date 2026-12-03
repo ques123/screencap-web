@@ -417,46 +417,27 @@ async function signMacOSFrameworkLibs(frameworkDir) {
 }
 
 async function setupMacOSOnnxRuntime() {
-	const asset =
-		arch === "aarch64"
-			? {
-					version: "1.24.2",
-					name: "onnxruntime-osx-arm64-1.24.2.tgz",
-				}
-			: {
-					version: "1.23.2",
-					name: "onnxruntime-osx-x86_64-1.23.2.tgz",
-				};
-	const url = `https://github.com/microsoft/onnxruntime/releases/download/v${asset.version}/${asset.name}`;
-	const archivePath = path.join(targetDir, asset.name);
-	const extractDir = path.join(targetDir, asset.name.replace(/\.tgz$/, ""));
+	// The microsoft/onnxruntime GitHub release downloads now return 404, so take
+	// the same builds from Microsoft's official NuGet package, pinned by hash.
+	// NuGet carries osx-arm64 up to 1.24.x and osx-x64 only up to 1.23.2.
+	const [version, rid] =
+		arch === "aarch64" ? ["1.24.2", "osx-arm64"] : ["1.23.2", "osx-x64"];
+	const nuget = onnxRuntimeNugetPackage(version);
 	const outputDir = path.join(targetDir, "native-deps", "onnxruntime", "lib");
 	const outputPath = path.join(outputDir, "libonnxruntime.dylib");
 	const markerPath = path.join(outputDir, "asset.txt");
+	const expectedMarker = `${nuget.name}:${rid}:${nuget.sha256}`;
 	const marker = await fs
 		.readFile(markerPath, "utf-8")
 		.then((value) => value.trim())
 		.catch(() => null);
 
-	if (!(await fileExists(archivePath))) {
-		console.log(`Downloading ${asset.name}`);
-		const bytes = await fetch(url)
-			.then((r) => r.blob())
-			.then((b) => b.arrayBuffer());
-		await fs.writeFile(archivePath, Buffer.from(bytes));
-		console.log(`Downloaded ${asset.name}`);
-	} else console.log(`Using cached ${asset.name}`);
-
-	if (!(await fileExists(outputPath)) || marker !== asset.name) {
-		await fs.rm(extractDir, { recursive: true, force: true }).catch(() => {});
-		await execFile("tar", ["xf", archivePath, "-C", targetDir]);
+	if (!(await fileExists(outputPath)) || marker !== expectedMarker) {
+		const nativeDir = await extractOnnxRuntimeNuget(nuget, rid);
 		await fs.mkdir(outputDir, { recursive: true });
-		await fs.copyFile(
-			path.join(extractDir, "lib", "libonnxruntime.dylib"),
-			outputPath,
-		);
+		await fs.copyFile(path.join(nativeDir, "libonnxruntime.dylib"), outputPath);
 		await signMacOSDylib(outputPath);
-		await fs.writeFile(markerPath, asset.name);
+		await fs.writeFile(markerPath, expectedMarker);
 		console.log("Prepared ONNX Runtime dylib");
 	} else {
 		console.log("Using cached ONNX Runtime dylib");
@@ -469,7 +450,38 @@ async function setupMacOSOnnxRuntime() {
 // Microsoft.ML.OnnxRuntime NuGet package hashes (nuget.org keeps every version).
 const ONNX_RUNTIME_NUGET_SHA256 = {
 	"1.24.2": "782564d3d68e87269ea1812cc94710ad06fe014faf093f01a6f89d0bd58719d3",
+	"1.23.2": "25fe172f7fcdf34f2b5b02c8b997f6b88abc282956849d4af4335af23d0c4e4a",
+	"1.24.3": "e4ab3b236c1b803e1e7167fe9a75caa1b82a2fd4ae82abbd130937c07517bcdb",
 };
+
+function onnxRuntimeNugetPackage(version) {
+	const sha256 = ONNX_RUNTIME_NUGET_SHA256[version];
+	if (!sha256) throw new Error(`No pinned ONNX Runtime package for ${version}`);
+	return {
+		version,
+		// Expand-Archive only accepts a .zip extension.
+		name: `microsoft.ml.onnxruntime.${version}.zip`,
+		url: `https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/${version}/microsoft.ml.onnxruntime.${version}.nupkg`,
+		sha256,
+	};
+}
+
+// Downloads the pinned package and unpacks runtimes/<rid>/native (macOS and
+// Linux; Windows expands the whole package with PowerShell itself).
+async function extractOnnxRuntimeNuget(nuget, rid) {
+	const archivePath = await downloadVerifiedAsset(nuget);
+	const extractDir = path.join(targetDir, nuget.name.replace(/\.zip$/, ""));
+	await fs.rm(extractDir, { recursive: true, force: true }).catch(() => {});
+	await execFile("unzip", [
+		"-q",
+		"-o",
+		archivePath,
+		`runtimes/${rid}/native/*`,
+		"-d",
+		extractDir,
+	]);
+	return path.join(extractDir, "runtimes", rid, "native");
+}
 
 async function setupWindowsOnnxRuntime() {
 	const assets = {
@@ -548,43 +560,26 @@ async function setupWindowsOnnxRuntime() {
 }
 
 async function setupLinuxOnnxRuntime() {
-	const version = "1.24.3";
-	const platformArch = { x86_64: "x64", aarch64: "aarch64" }[arch];
-	if (!platformArch)
-		throw new Error(`Unsupported Linux arch for ONNX Runtime: ${arch}`);
+	const rid = { x86_64: "linux-x64", aarch64: "linux-arm64" }[arch];
+	if (!rid) throw new Error(`Unsupported Linux arch for ONNX Runtime: ${arch}`);
 
-	const archiveName = `onnxruntime-linux-${platformArch}-${version}.tgz`;
-	const archivePath = path.join(targetDir, archiveName);
-	const extractDir = path.join(targetDir, archiveName.replace(/\.tgz$/, ""));
+	// The microsoft/onnxruntime GitHub release downloads now return 404, so take
+	// the same build from Microsoft's official NuGet package, pinned by hash.
+	const nuget = onnxRuntimeNugetPackage("1.24.3");
 	const outputDir = path.join(targetDir, "native-deps", "onnxruntime", "lib");
 	const outputPath = path.join(outputDir, "libonnxruntime.so");
 	const markerPath = path.join(outputDir, "asset.txt");
+	const expectedMarker = `${nuget.name}:${rid}:${nuget.sha256}`;
 	const marker = await fs
 		.readFile(markerPath, "utf-8")
 		.then((value) => value.trim())
 		.catch(() => null);
 
-	if (!(await fileExists(archivePath))) {
-		const response = await fetch(
-			`https://github.com/microsoft/onnxruntime/releases/download/v${version}/${archiveName}`,
-		);
-		if (!response.ok)
-			throw new Error(
-				`Failed to download ${archiveName}: HTTP ${response.status}`,
-			);
-		await fs.writeFile(archivePath, Buffer.from(await response.arrayBuffer()));
-		console.log(`Downloaded ${archiveName}`);
-	} else console.log(`Using cached ${archiveName}`);
-
-	if (!(await fileExists(outputPath)) || marker !== archiveName) {
-		await fs.rm(extractDir, { recursive: true, force: true }).catch(() => {});
-		await execFile("tar", ["xf", archivePath, "-C", targetDir]);
+	if (!(await fileExists(outputPath)) || marker !== expectedMarker) {
+		const nativeDir = await extractOnnxRuntimeNuget(nuget, rid);
 		await fs.mkdir(outputDir, { recursive: true });
-		await fs.copyFile(
-			path.join(extractDir, "lib", "libonnxruntime.so"),
-			outputPath,
-		);
-		await fs.writeFile(markerPath, archiveName);
+		await fs.copyFile(path.join(nativeDir, "libonnxruntime.so"), outputPath);
+		await fs.writeFile(markerPath, expectedMarker);
 		console.log("Prepared ONNX Runtime shared library");
 	} else console.log("Using cached ONNX Runtime shared library");
 
