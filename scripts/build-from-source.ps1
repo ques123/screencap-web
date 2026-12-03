@@ -186,6 +186,13 @@ if (Test-Path $envFile) {
 
 $env:RUST_TARGET_TRIPLE = $RustTarget
 
+# The setup step unpacks archives with Windows PowerShell (powershell.exe). When this script runs in
+# PowerShell 7, its module path leaks into that child process and Expand-Archive fails to load, so
+# hand child processes the plain Windows PowerShell module path.
+if ($PSVersionTable.PSVersion.Major -ge 6) {
+    $env:PSModulePath = "$env:ProgramFiles\WindowsPowerShell\Modules;$env:SystemRoot\System32\WindowsPowerShell\v1.0\Modules"
+}
+
 # --- Build -------------------------------------------------------------------------------------------
 Invoke-Step "Adding the Rust target $RustTarget" { rustup target add $RustTarget }
 Invoke-Step "Installing JavaScript dependencies (bun install)" { bun install }

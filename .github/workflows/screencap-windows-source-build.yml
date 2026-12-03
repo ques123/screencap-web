@@ -82,9 +82,12 @@ jobs:
           maximum-size: 24GB
           disk-root: "D:"
 
+      # Run it the way SCREENCAP.md tells people to: Windows PowerShell 5.1.
       - name: Build with scripts/build-from-source.ps1 (no secrets)
-        shell: pwsh
-        run: pwsh -NoProfile -File scripts/build-from-source.ps1
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-from-source.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Assert the installer exists and is unsigned
         shell: pwsh
