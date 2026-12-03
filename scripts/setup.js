@@ -223,6 +223,8 @@ async function main() {
 				"Visual Studio C++ build tools installation was not found",
 			);
 
+		await setupWindowsVcRuntime(vcInstallDir.trim());
+
 		const libclangPath = path.join(
 			vcInstallDir.trim(),
 			"VC/Tools/LLVM/x64/bin/libclang.dll",
@@ -587,6 +589,60 @@ async function setupLinuxOnnxRuntime() {
 	} else console.log("Using cached ONNX Runtime shared library");
 
 	return outputPath;
+}
+
+const WINDOWS_VC_RUNTIME_DLLS = [
+	"msvcp140.dll",
+	"msvcp140_1.dll",
+	"vcruntime140.dll",
+	"vcruntime140_1.dll",
+];
+
+// Screencap.exe, the cap-* helpers, onnxruntime.dll and dxcompiler.dll all
+// import the Visual C++ runtime, which a clean Windows does not have (the app
+// failed to start with "MSVCP140.dll was not found"). The installer ships the
+// runtime next to them (app-local deployment) from the same Visual Studio that
+// linked them, so it is never older than the build. Ported from upstream Cap
+// (99c524506).
+async function setupWindowsVcRuntime(vcInstallDir) {
+	const redistArch = { x86_64: "x64", aarch64: "arm64" }[arch];
+	if (!redistArch)
+		throw new Error(
+			`Unsupported Windows architecture for the VC runtime: ${arch}`,
+		);
+	const version = (
+		await fs.readFile(
+			path.join(
+				vcInstallDir,
+				"VC/Auxiliary/Build/Microsoft.VCRedistVersion.default.txt",
+			),
+			"utf-8",
+		)
+	).trim();
+	const archDir = path.join(
+		vcInstallDir,
+		"VC/Redist/MSVC",
+		version,
+		redistArch,
+	);
+	const crtDir = (await fs.readdir(archDir))
+		.filter((name) => /^Microsoft\.VC\d+\.CRT$/.test(name))
+		.sort()
+		.pop();
+	if (!crtDir)
+		throw new Error(
+			`No Visual C++ runtime redistributable found in ${archDir}`,
+		);
+
+	const outputDir = path.join(targetDir, "native-deps", "vcruntime");
+	await fs.rm(outputDir, { recursive: true, force: true });
+	await fs.mkdir(outputDir, { recursive: true });
+	for (const name of WINDOWS_VC_RUNTIME_DLLS)
+		await fs.copyFile(
+			path.join(archDir, crtDir, name),
+			path.join(outputDir, name),
+		);
+	console.log(`Prepared the Visual C++ runtime ${version} for ${redistArch}`);
 }
 
 async function setupWindowsDxc() {

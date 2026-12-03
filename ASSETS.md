@@ -18,7 +18,7 @@ Status: kept = shipped as is, removed = deleted from the repo, replaced = delete
 | `src/assets/illustrations/`, `theme-previews/`, `instant-toggle.jpg` | Onboarding clouds, mode illustrations, theme preview screenshots | ~2.5 MB | Cap's own UI artwork and app screenshots (in-house, Cap team). | AGPL-3.0 with the repo (assumed Cap-authored) | kept |
 | `src/assets/illustrations/cloud-1..3.webp`, `sky.webp`, `sky-drift-*.webp`, `src-tauri/icons/*` | Welcome-screen and main-window clouds and sky, app icon ("Open Sky") | ~0.5 MB | Generated for Screencap with codex (OpenAI image generation), 2026-10-06; the icon's mark is the Screencap logo drawn over a generated sky | Ours | replaced Cap's cloud-1..3.png |
 | `src/assets/rive/pricing.riv` | Rive animation | small | Cap in-house. | AGPL-3.0 (assumed) | kept |
-| `src-tauri/assets/` (dmg/nsis/wix images) | Installer artwork | ~2.8 MB | Cap branding; contains Cap branding, replace with Screencap branding before release (not part of the licence question). | AGPL-3.0 (assumed) | kept |
+| `src-tauri/assets/` (dmg/nsis/wix images) | Installer artwork | ~2.8 MB | `dmg-background.png`, `nsis-sidebar.bmp` and `nsis-header.bmp` are Screencap artwork (the NSIS pair is our sky photo `src/assets/illustrations/sky.webp` plus the sticker logo, made 2026-12-03). `wix-*.bmp` still carry Cap branding but are unused: Windows builds are NSIS only. | AGPL-3.0 (assumed) | kept |
 | `src-tauri/icons/` | App and tray icons (61 files) | ~1 MB | Cap branding. Screencap rebrand pending elsewhere. | Cap trademark / AGPL-3.0 | kept |
 
 ### Files the new "screencap" background category loads

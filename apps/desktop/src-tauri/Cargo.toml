@@ -1,7 +1,7 @@
 [package]
 name = "cap-desktop"
 version = "0.6.106"
-description = "Beautiful screen recordings, owned by you."
+description = "Screen recordings, one link away."
 authors = ["you"]
 edition = "2024"
 

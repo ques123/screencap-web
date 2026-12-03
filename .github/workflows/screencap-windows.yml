@@ -151,7 +151,9 @@ jobs:
           $sevenZip = Get-Command 7z -ErrorAction Stop
           $requiredFiles = @(
             "Screencap.exe", "cap-muxer.exe", "cap-exporter.exe", "cap-cli.exe", "cap-gpui.exe",
-            "avcodec-61.dll", "avformat-61.dll", "avutil-59.dll", "swresample-5.dll", "swscale-8.dll"
+            "avcodec-61.dll", "avformat-61.dll", "avutil-59.dll", "swresample-5.dll", "swscale-8.dll",
+            "dxcompiler.dll", "dxil.dll", "onnxruntime.dll", "onnxruntime_providers_shared.dll",
+            "msvcp140.dll", "msvcp140_1.dll", "vcruntime140.dll", "vcruntime140_1.dll"
           )
           $contents = & $sevenZip.Source l -slt $installers[0].FullName
           if ($LASTEXITCODE -ne 0) { throw "Could not inspect '$($installers[0].Name)'." }
