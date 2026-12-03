@@ -1,10 +1,16 @@
 "use client";
 
 import { buildEnv } from "@cap/env";
+import { faApple } from "@fortawesome/free-brands-svg-icons";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { useCapChromeExtension } from "hooks/useCapChromeExtension";
 import { useDetectPlatform } from "hooks/useDetectPlatform";
+import { Monitor } from "lucide-react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { startTransition, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { CAP_CHROME_EXTENSION_URL } from "@/lib/chrome-extension";
 import { useEffectMutation, useRpcClient } from "@/lib/EffectRuntime";
 import { consumeOnboardingNextPath } from "../../onboarding-next";
 import { type DownloadVariant, getDownloadVariant } from "../steps";
@@ -74,11 +80,16 @@ export function DownloadPage({
 	const router = useRouter();
 	const rpc = useRpcClient();
 	const [detected, setDetected] = useState(initialVariant);
+	const extension = useCapChromeExtension();
+	// The extension installs from the Chrome Web Store, which Edge, Brave and other
+	// Chromium browsers can use too; Firefox and Safari cannot.
+	const [canUseExtension, setCanUseExtension] = useState(false);
 	// An iPad sends a Mac user agent; only the browser can tell them apart.
 	useEffect(() => {
 		setDetected(
 			getDownloadVariant(navigator.userAgent, navigator.maxTouchPoints),
 		);
+		setCanUseExtension(/Chrome\/|Chromium\//.test(navigator.userAgent));
 	}, []);
 	// Cap builds ship an app for every desktop, so they always get the download page.
 	const variant: DownloadVariant =
@@ -121,6 +132,13 @@ export function DownloadPage({
 			<div className="flex flex-col gap-10 items-center pt-24 pb-10 md:pt-28 w-full max-w-[1000px] mx-auto">
 				<div className="space-y-3 text-center">
 					<h1 className="sc-display text-4xl sm:text-5xl lg:text-6xl">
+						{variant === "mac" && (
+							<FontAwesomeIcon
+								icon={faApple}
+								aria-hidden="true"
+								className="mr-[0.25em] -translate-y-[0.06em] !h-[0.85em] !w-auto align-middle"
+							/>
+						)}
 						{copy[variant].title}
 					</h1>
 					<p className="mx-auto max-w-[620px] text-lg text-[#1b3a5c] text-pretty">
@@ -170,16 +188,58 @@ export function DownloadPage({
 				<div className="flex flex-col gap-5 items-center w-full">
 					{variant === "browser" ? (
 						<>
-							<button
-								type="button"
-								className="sc-btn sc-btn-dark"
-								disabled={finish.isPending || finish.isSuccess}
-								onClick={() => finish.mutate("record")}
-							>
-								Start recording
-							</button>
+							<div className="flex flex-col gap-5 w-full sm:flex-row sm:justify-center">
+								<button
+									type="button"
+									className="sc-btn sc-btn-dark sm:min-w-[260px]"
+									disabled={finish.isPending || finish.isSuccess}
+									onClick={() => finish.mutate("record")}
+								>
+									<Monitor aria-hidden="true" className="size-6 shrink-0" />
+									Record in your browser
+								</button>
+								{extension.isInstalled ? (
+									<button
+										type="button"
+										className="sc-btn sc-btn-light sm:min-w-[260px]"
+										onClick={extension.openRecorder}
+									>
+										<Image
+											src="/logos/browsers/google-chrome.svg"
+											width={24}
+											height={24}
+											alt=""
+											className="size-6 shrink-0"
+										/>
+										Record with extension
+									</button>
+								) : canUseExtension ? (
+									<a
+										href={CAP_CHROME_EXTENSION_URL}
+										target="_blank"
+										rel="noreferrer"
+										className="sc-btn sc-btn-light sm:min-w-[260px]"
+									>
+										<Image
+											src="/logos/browsers/google-chrome.svg"
+											width={24}
+											height={24}
+											alt=""
+											className="size-6 shrink-0"
+										/>
+										Add to Chrome
+									</a>
+								) : null}
+							</div>
 							<p className="max-w-[460px] text-sm text-center text-[#45627f] text-pretty">
-								The desktop app is for Mac only right now.
+								Prefer an app? Screencap has{" "}
+								<a
+									href="/download"
+									className="font-semibold underline text-[#1e66b8]"
+								>
+									desktop apps for Mac and Windows
+								</a>
+								.
 							</p>
 						</>
 					) : variant === "mobile" ? null : (
@@ -194,11 +254,18 @@ export function DownloadPage({
 										>
 											<a
 												href={mac.href}
-												className={`sc-btn w-full sm:min-w-[240px] flex-col !gap-1 ${isRecommended ? "sc-btn-dark" : "sc-btn-light"}`}
+												className={`sc-btn w-full sm:min-w-[240px] !gap-3 ${isRecommended ? "sc-btn-dark" : "sc-btn-light"}`}
 											>
-												<span>{mac.name}</span>
-												<span className="text-sm font-semibold opacity-75">
-													{mac.sub}
+												<FontAwesomeIcon
+													icon={faApple}
+													aria-hidden="true"
+													className="-translate-y-0.5 !h-8 !w-auto shrink-0"
+												/>
+												<span className="flex flex-col gap-1 items-start text-left">
+													<span>{mac.name}</span>
+													<span className="text-sm font-semibold opacity-75">
+														{mac.sub}
+													</span>
 												</span>
 											</a>
 											<span className="text-sm font-semibold text-[#1e66b8] min-h-5">
