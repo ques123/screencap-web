@@ -540,7 +540,7 @@ function Inner(props: {
 							value={confirmBeforeRecordingWithoutMicrophone()}
 							onChange={handleRecordingStartSafetyChange}
 						/>
-						{ostype === "macos" && (
+						{(ostype === "macos" || ostype === "windows") && (
 							<ToggleSettingItem
 								label="End-to-end encrypt recordings"
 								description={`${ENCRYPTION_SUMMARY} ${ENCRYPTION_COSTS}`}

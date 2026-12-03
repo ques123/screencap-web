@@ -12,7 +12,7 @@ pub const MISSING_KEY_ERROR: &str =
 pub const THUMBNAIL_SUBPATH: &str = "screenshot/screen-capture.jpg";
 
 pub fn setting_enabled(encrypt_recordings: bool) -> bool {
-    cfg!(target_os = "macos") && encrypt_recordings
+    cfg!(any(target_os = "macos", target_os = "windows")) && encrypt_recordings
 }
 
 pub fn neutral_title(datetime: chrono::DateTime<chrono::Local>) -> String {
@@ -644,8 +644,11 @@ mod tests {
     }
 
     #[test]
-    fn setting_is_ignored_off_macos() {
-        assert_eq!(setting_enabled(true), cfg!(target_os = "macos"));
+    fn setting_is_ignored_on_linux() {
+        assert_eq!(
+            setting_enabled(true),
+            cfg!(any(target_os = "macos", target_os = "windows"))
+        );
         assert!(!setting_enabled(false));
     }
 }
