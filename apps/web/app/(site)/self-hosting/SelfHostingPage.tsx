@@ -12,9 +12,9 @@ export const SelfHostingPage = () => {
 				apps, so you can read it, build it and run it yourself.
 			</p>
 			<p className="text-gray-11">
-				It is a fork of Cap. The README lists what changed from upstream and how
-				to build the Mac app from source. The Mac app can still use screencap.co
-				for sign-in, sharing and hosting.
+				It is a fork of Cap. SCREENCAP.md lists what changed from upstream and
+				how to build the Mac or Windows app from source. Your own build can
+				still use screencap.co for sign-in, sharing and hosting.
 			</p>
 			<div className="flex flex-wrap gap-3">
 				<a

@@ -214,9 +214,9 @@ function ScreencapToolsHub() {
 						Record your screen, share a link
 					</h2>
 					<p className="mx-auto mt-0 mb-8 max-w-[56ch] text-[17px] leading-relaxed text-[#DCEBFA]">
-						Screencap is a free screen recorder for the Mac, and for Chrome or
-						Edge on Windows and Linux. Record your screen, then share a link
-						that plays in any browser.
+						Screencap is a free screen recorder for Mac and Windows. On Linux,
+						record in Chrome or Edge. Record your screen, then share a link that
+						plays in any browser.
 					</p>
 					<div className="flex flex-col items-stretch justify-center gap-5 sm:flex-row sm:items-center">
 						<a
@@ -233,7 +233,7 @@ function ScreencapToolsHub() {
 							data-umami-event-where="tools-hub"
 							className="sc-btn sc-btn-light !shadow-[0_6px_0_#05121F] text-[#0B2440] no-underline"
 						>
-							Download for Mac
+							Download
 						</a>
 					</div>
 				</section>

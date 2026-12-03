@@ -217,10 +217,10 @@ export default function GifToMp4Page() {
 		cta: {
 			title: "Need to show something on screen?",
 			description:
-				"Record it with Screencap and send a link instead of a GIF. The link plays in any browser, and in the Mac app you can turn on end-to-end encryption, which keeps the key in the link where our servers never see it.",
+				"Record it with Screencap and send a link instead of a GIF. The link plays in any browser, and in the Mac or Windows app you can turn on end-to-end encryption, which keeps the key in the link where our servers never see it.",
 			buttonText: "Sign up free",
 			buttonHref: "/signup?from=tool-gif-to-mp4",
-			secondaryButtonText: "Download for Mac",
+			secondaryButtonText: "Download",
 			secondaryButtonHref: "/download",
 		},
 	};

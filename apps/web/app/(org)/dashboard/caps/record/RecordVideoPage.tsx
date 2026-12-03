@@ -60,7 +60,7 @@ export const RecordVideoPage = ({
 							</p>
 						</div>
 						<div className="flex flex-wrap gap-3 justify-center items-center mt-4">
-							{windows && !hasWindowsApp ? (
+							{platform === null ? null : windows && !hasWindowsApp ? (
 								<Button
 									href="/windows"
 									className="flex relative gap-2 justify-center items-center"
@@ -79,7 +79,7 @@ export const RecordVideoPage = ({
 									Open the desktop app
 								</Button>
 							)}
-							<p className="text-sm text-gray-10">or</p>
+							{platform !== null && <p className="text-sm text-gray-10">or</p>}
 							<WebRecorderDialog />
 							<ChromeRecorderButton
 								size="sm"

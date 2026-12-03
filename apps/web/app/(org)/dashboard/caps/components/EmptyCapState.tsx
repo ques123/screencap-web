@@ -57,7 +57,7 @@ export const EmptyCapState: React.FC<EmptyCapStateProps> = ({
 							variant="primary"
 							size="md"
 						/>
-					) : (
+					) : platform === null ? null : (
 						<Button
 							href={platform === "windows" ? "/windows" : "/download"}
 							className="flex relative gap-2 justify-center items-center"
@@ -67,7 +67,9 @@ export const EmptyCapState: React.FC<EmptyCapStateProps> = ({
 							Download the desktop app
 						</Button>
 					)}
-					<p className="text-sm text-gray-10">or</p>
+					{(hasMacApp || hasWindowsApp || platform !== null) && (
+						<p className="text-sm text-gray-10">or</p>
+					)}
 					<WebRecorderDialog />
 					{showChromeButton && (
 						<>

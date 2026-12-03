@@ -11,8 +11,11 @@ function detect(): DesktopPlatform | null {
 	return null;
 }
 
-export function useDesktopPlatform(): DesktopPlatform | null {
-	const [platform, setPlatform] = useState<DesktopPlatform | null>(null);
+/** `undefined` until mounted, then the platform, or `null` when there is no desktop app for it. */
+export function useDesktopPlatform(): DesktopPlatform | null | undefined {
+	const [platform, setPlatform] = useState<DesktopPlatform | null | undefined>(
+		undefined,
+	);
 	useEffect(() => setPlatform(detect()), []);
 	return platform;
 }
