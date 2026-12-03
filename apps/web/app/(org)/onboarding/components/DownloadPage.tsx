@@ -237,9 +237,9 @@ export function DownloadPage({
 									href="/download"
 									className="font-semibold underline text-[#1e66b8]"
 								>
-									desktop apps for Mac and Windows
+									a Mac app
 								</a>
-								.
+								, and a Windows app is coming soon.
 							</p>
 						</>
 					) : variant === "mobile" ? null : (
