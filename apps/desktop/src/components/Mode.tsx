@@ -168,7 +168,7 @@ const Mode = (props: ModeProps) => {
 
 	return (
 		<div class="flex relative gap-2 items-center p-1.5 rounded-full border border-gray-5 bg-gray-3 w-fit">
-			<Show when={ostype() === "macos"}>
+			<Show when={ostype() === "macos" || ostype() === "windows"}>
 				<EncryptionToggle
 					recording={props.encryptionLocked}
 					screenshotMode={rawOptions.mode === "screenshot"}
