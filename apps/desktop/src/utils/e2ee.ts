@@ -1,10 +1,10 @@
 import { confirm } from "@tauri-apps/plugin-dialog";
 
 export const ENCRYPTION_SUMMARY =
-	"Recordings are encrypted on this Mac before upload. Only people with the full link can watch.";
+	"Recordings are encrypted on this computer before upload. Only people with the full link can watch.";
 
 export const ENCRYPTION_COSTS =
-	"No transcripts or AI titles, no preview image in chat apps, and no download from the browser. Screencap can't recover a recording if you lose this Mac and the link.";
+	"No transcripts or AI titles, no preview image in chat apps, and no download from the browser. Screencap can't recover a recording if you lose this computer and the link.";
 
 const CONFIRMED_KEY = "screencap-e2ee-confirmed";
 

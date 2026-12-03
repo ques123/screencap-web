@@ -136,7 +136,8 @@ function InProgressRecordingInner() {
 	const currentRecording = createCurrentRecordingQuery();
 	const generalSettings = generalSettingsStore.createQuery();
 	const isEncrypted = () =>
-		ostype() === "macos" && generalSettings.data?.encryptRecordings === true;
+		(ostype() === "macos" || ostype() === "windows") &&
+		generalSettings.data?.encryptRecordings === true;
 	const cleanCapture = createCleanCaptureQuery();
 	const optionsQuery = createOptionsQuery();
 	const startedWithMicrophone = optionsQuery.rawOptions.micName != null;
