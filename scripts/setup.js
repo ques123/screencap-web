@@ -464,6 +464,11 @@ async function setupMacOSOnnxRuntime() {
 	return outputPath;
 }
 
+// Microsoft.ML.OnnxRuntime NuGet package hashes (nuget.org keeps every version).
+const ONNX_RUNTIME_NUGET_SHA256 = {
+	"1.24.2": "782564d3d68e87269ea1812cc94710ad06fe014faf093f01a6f89d0bd58719d3",
+};
+
 async function setupWindowsOnnxRuntime() {
 	const assets = {
 		x86_64: {
@@ -479,35 +484,35 @@ async function setupWindowsOnnxRuntime() {
 	if (!asset)
 		throw new Error(`Unsupported Windows arch for ONNX Runtime: ${arch}`);
 
-	const url = `https://github.com/microsoft/onnxruntime/releases/download/v${asset.version}/${asset.name}`;
-	const archivePath = path.join(targetDir, asset.name);
-	const extractDir = path.join(targetDir, asset.name.replace(/\.zip$/, ""));
+	// The microsoft/onnxruntime GitHub release downloads now return 404, so take
+	// the same build from Microsoft's official NuGet package (as upstream Cap
+	// does), pinned by hash. Expand-Archive only accepts a .zip extension.
+	const nuget = {
+		name: `microsoft.ml.onnxruntime.${asset.version}.zip`,
+		url: `https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/${asset.version}/microsoft.ml.onnxruntime.${asset.version}.nupkg`,
+		sha256: ONNX_RUNTIME_NUGET_SHA256[asset.version],
+	};
+	const rid = { x86_64: "win-x64", aarch64: "win-arm64" }[arch];
+	const extractDir = path.join(targetDir, nuget.name.replace(/\.zip$/, ""));
 	const outputDir = path.join(targetDir, "native-deps", "onnxruntime", "lib");
 	const outputPath = path.join(outputDir, "onnxruntime.dll");
 	const markerPath = path.join(outputDir, "asset.txt");
+	const expectedMarker = `${nuget.name}:${rid}:${nuget.sha256}`;
 	const marker = await fs
 		.readFile(markerPath, "utf-8")
 		.then((value) => value.trim())
 		.catch(() => null);
 
-	if (!(await fileExists(archivePath))) {
-		console.log(`Downloading ${asset.name}`);
-		const bytes = await fetch(url)
-			.then((r) => r.blob())
-			.then((b) => b.arrayBuffer());
-		await fs.writeFile(archivePath, Buffer.from(bytes));
-		console.log(`Downloaded ${asset.name}`);
-	} else console.log(`Using cached ${asset.name}`);
-
-	if (!(await fileExists(outputPath)) || marker !== asset.name) {
+	if (!(await fileExists(outputPath)) || marker !== expectedMarker) {
+		const archivePath = await downloadVerifiedAsset(nuget);
 		await fs.rm(extractDir, { recursive: true, force: true }).catch(() => {});
 		await exec(
-			`Expand-Archive -Path "${archivePath}" -DestinationPath "${targetDir}" -Force`,
+			`Expand-Archive -Path "${archivePath}" -DestinationPath "${extractDir}" -Force`,
 			{ shell: "powershell.exe" },
 		);
 		await fs.rm(outputDir, { recursive: true, force: true }).catch(() => {});
 		await fs.mkdir(outputDir, { recursive: true });
-		const libDir = path.join(extractDir, "lib");
+		const libDir = path.join(extractDir, "runtimes", rid, "native");
 		const dllNames = (await fs.readdir(libDir)).filter((name) =>
 			name.toLowerCase().endsWith(".dll"),
 		);
@@ -517,7 +522,8 @@ async function setupWindowsOnnxRuntime() {
 		for (const name of dllNames) {
 			await fs.copyFile(path.join(libDir, name), path.join(outputDir, name));
 		}
-		await fs.writeFile(markerPath, asset.name);
+		await fs.rm(extractDir, { recursive: true, force: true }).catch(() => {});
+		await fs.writeFile(markerPath, expectedMarker);
 		console.log("Prepared ONNX Runtime DLLs");
 	} else console.log("Using cached ONNX Runtime DLLs");
 
