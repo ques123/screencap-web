@@ -263,8 +263,8 @@ export function DownloadPage({
 								Download for Windows
 							</a>
 							<p className="max-w-[460px] text-sm text-center text-[#45627f] text-pretty">
-								Windows asks you to confirm the first time. The download page
-								shows what to click.
+								For Windows 10 or 11, 64-bit. Windows asks you to confirm the
+								first time. The download page shows what to click.
 							</p>
 							<button
 								type="button"
@@ -311,7 +311,7 @@ export function DownloadPage({
 							<p className="max-w-[460px] text-sm text-center text-[#45627f] text-pretty">
 								Which Mac do I have? Open the Apple menu, choose About This Mac.
 								If it says Chip, pick Apple Silicon. If it says Processor, pick
-								Intel.
+								Intel. Needs macOS 13.1 or later.
 							</p>
 						</>
 					)}
