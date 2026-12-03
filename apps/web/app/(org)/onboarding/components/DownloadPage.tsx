@@ -3,10 +3,11 @@
 import { buildEnv } from "@cap/env";
 import { useDetectPlatform } from "hooks/useDetectPlatform";
 import { useRouter } from "next/navigation";
-import { startTransition } from "react";
+import { startTransition, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useEffectMutation, useRpcClient } from "@/lib/EffectRuntime";
 import { consumeOnboardingNextPath } from "../../onboarding-next";
+import { type DownloadVariant, getDownloadVariant } from "../steps";
 
 const recordingModes = [
 	{
@@ -44,28 +45,64 @@ const macs = [
 	},
 ];
 
+// What each kind of device is offered. Only Macs have an app to download.
+const copy: Record<DownloadVariant, { title: string; lead: string }> = {
+	mac: {
+		title: "Download the Mac app",
+		lead: "Pick how you want to record. You can use both.",
+	},
+	browser: {
+		title: "Record in your browser",
+		lead: "Nothing to install. Record your screen right here and get a link the moment you stop.",
+	},
+	mobile: {
+		title: "Record from your computer",
+		lead: "Screencap records on a Mac or in a desktop browser. Open screencap.co on your computer to make your first recording.",
+	},
+};
+
 const cardClass =
 	"bg-white rounded-[26px] border border-[#0b2440]/10 shadow-[0_6px_0_rgba(11,36,64,0.08),0_26px_60px_rgba(11,36,64,0.11)]";
 
-export function DownloadPage() {
+export function DownloadPage({
+	initialVariant = "mac",
+}: {
+	/** Worked out on the server from the user agent, so the right page shows at once. */
+	initialVariant?: DownloadVariant;
+}) {
 	const { platform, isIntel } = useDetectPlatform();
 	const router = useRouter();
 	const rpc = useRpcClient();
-	// Self-hosted builds only ship a Mac app; other platforms record in the browser.
-	const browserOnly =
-		buildEnv.NEXT_PUBLIC_IS_CAP !== "true" &&
-		(platform === "windows" || platform === "linux");
+	const [detected, setDetected] = useState(initialVariant);
+	// An iPad sends a Mac user agent; only the browser can tell them apart.
+	useEffect(() => {
+		setDetected(
+			getDownloadVariant(navigator.userAgent, navigator.maxTouchPoints),
+		);
+	}, []);
+	// Cap builds ship an app for every desktop, so they always get the download page.
+	const variant: DownloadVariant =
+		buildEnv.NEXT_PUBLIC_IS_CAP === "true" ? "mac" : detected;
 	const recommended =
 		platform === "macos" ? (isIntel ? "intel" : "silicon") : null;
+	// Studio recording needs the desktop app, so a browser-only visitor is shown Instant alone.
+	const modes =
+		variant === "browser"
+			? recordingModes.filter((mode) => mode.badge === "Instant")
+			: recordingModes;
 
 	// "inviteTeam" marks both inviteTeam and download as done, so the onboarding
 	// layout does not send the user back here.
 	const finish = useEffectMutation({
-		mutationFn: () =>
+		mutationFn: (_target: "dashboard" | "record") =>
 			rpc.UserCompleteOnboardingStep({ step: "inviteTeam", data: undefined }),
-		onSuccess: () => {
+		onSuccess: (_data, target) => {
 			startTransition(() => {
-				router.push(consumeOnboardingNextPath("/dashboard/caps"));
+				router.push(
+					target === "record"
+						? "/dashboard/caps/record"
+						: consumeOnboardingNextPath("/dashboard/caps"),
+				);
 				router.refresh();
 			});
 		},
@@ -84,15 +121,21 @@ export function DownloadPage() {
 			<div className="flex flex-col gap-10 items-center pt-24 pb-10 md:pt-28 w-full max-w-[1000px] mx-auto">
 				<div className="space-y-3 text-center">
 					<h1 className="sc-display text-4xl sm:text-5xl lg:text-6xl">
-						Download the Mac app
+						{copy[variant].title}
 					</h1>
-					<p className="text-lg text-[#1b3a5c] text-pretty">
-						Pick how you want to record. You can use both.
+					<p className="mx-auto max-w-[620px] text-lg text-[#1b3a5c] text-pretty">
+						{copy[variant].lead}
 					</p>
 				</div>
 
-				<div className="grid gap-6 w-full sm:grid-cols-2">
-					{recordingModes.map((mode) => (
+				<div
+					className={
+						modes.length === 1
+							? "w-full max-w-[520px]"
+							: "grid gap-6 w-full sm:grid-cols-2"
+					}
+				>
+					{modes.map((mode) => (
 						<div
 							key={mode.badge}
 							className={`${cardClass} relative flex flex-col gap-4 p-4 pb-6`}
@@ -125,11 +168,21 @@ export function DownloadPage() {
 				</div>
 
 				<div className="flex flex-col gap-5 items-center w-full">
-					{browserOnly ? (
-						<a href="/dashboard/caps/record" className="sc-btn sc-btn-dark">
-							Record in your browser
-						</a>
-					) : (
+					{variant === "browser" ? (
+						<>
+							<button
+								type="button"
+								className="sc-btn sc-btn-dark"
+								disabled={finish.isPending || finish.isSuccess}
+								onClick={() => finish.mutate("record")}
+							>
+								Start recording
+							</button>
+							<p className="max-w-[460px] text-sm text-center text-[#45627f] text-pretty">
+								The desktop app is for Mac only right now.
+							</p>
+						</>
+					) : variant === "mobile" ? null : (
 						<>
 							<div className="flex flex-col gap-5 w-full sm:flex-row sm:justify-center">
 								{macs.map((mac) => {
@@ -166,9 +219,13 @@ export function DownloadPage() {
 						type="button"
 						className="sc-btn sc-btn-light sc-btn-sm"
 						disabled={finish.isPending || finish.isSuccess}
-						onClick={() => finish.mutate()}
+						onClick={() => finish.mutate("dashboard")}
 					>
-						{finish.isPending ? "One moment..." : "Continue"}
+						{finish.isPending
+							? "One moment..."
+							: variant === "mac"
+								? "Continue"
+								: "Go to dashboard"}
 					</button>
 				</div>
 			</div>

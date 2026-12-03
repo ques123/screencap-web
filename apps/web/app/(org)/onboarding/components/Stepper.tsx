@@ -1,15 +1,21 @@
 "use client";
 
+import { buildEnv } from "@cap/env";
 import { faCheck } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { buildEnv } from "@cap/env";
 import clsx from "clsx";
 import { usePathname } from "next/navigation";
 import { Fragment, useMemo } from "react";
 
 export default function Stepper({
 	completedSteps,
+	showDownload = true,
+	lastStepLabel = "Download",
 }: {
+	/** False when the person already has the desktop app: there is no download step. */
+	showDownload?: boolean;
+	/** What the last step is called: only Macs have something to download. */
+	lastStepLabel?: string;
 	completedSteps: {
 		welcome?: boolean;
 		organizationSetup?: boolean;
@@ -25,8 +31,8 @@ export default function Stepper({
 			return "Organization Setup";
 		if (currentPath === "/onboarding/custom-domain") return "Custom Domain";
 		if (currentPath === "/onboarding/invite-team") return "Invite your team";
-		if (currentPath === "/onboarding/download") return "Download";
-	}, [currentPath]);
+		if (currentPath === "/onboarding/download") return lastStepLabel;
+	}, [currentPath, lastStepLabel]);
 
 	const isCap = buildEnv.NEXT_PUBLIC_IS_CAP === "true";
 	const showCustomDomain = isCap;
@@ -55,10 +61,14 @@ export default function Stepper({
 					},
 				]
 			: []),
-		{
-			name: "Download",
-			completed: completedSteps.download || false,
-		},
+		...(showDownload
+			? [
+					{
+						name: lastStepLabel,
+						completed: completedSteps.download || false,
+					},
+				]
+			: []),
 	].map((step, idx) => ({ ...step, id: String(idx + 1) }));
 
 	return (
@@ -147,7 +157,10 @@ const MobileStepper = ({
 			</div>
 			<div>
 				<p className="text-[13px] text-gray-10">
-					Step <span className="text-gray-11">{activeStep.id}/{steps.length}</span>
+					Step{" "}
+					<span className="text-gray-11">
+						{activeStep.id}/{steps.length}
+					</span>
 				</p>
 			</div>
 		</div>

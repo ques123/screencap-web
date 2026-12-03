@@ -1,21 +1,25 @@
 "use client";
 
+import { buildEnv } from "@cap/env";
 import { Button, Input } from "@cap/ui";
 import { faImage } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { buildEnv } from "@cap/env";
 import { Effect } from "effect";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { startTransition, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useEffectMutation, useRpcClient } from "@/lib/EffectRuntime";
+import { consumeOnboardingNextPath } from "../../onboarding-next";
 import { Base } from "./Base";
 
 export function OrganizationSetupPage({
 	firstName,
+	skipDownload = false,
 }: {
 	firstName: string | null | undefined;
+	/** The person's desktop app is already signed in, so the download step is left out. */
+	skipDownload?: boolean;
 }) {
 	const [organizationName, setOrganizationName] = useState(
 		firstName ? `${firstName}'s organization` : "",
@@ -60,13 +64,22 @@ export function OrganizationSetupPage({
 						organizationIcon,
 					},
 				});
+
+				// "inviteTeam" marks inviteTeam and download as done.
+				if (skipDownload)
+					yield* rpc.UserCompleteOnboardingStep({
+						step: "inviteTeam",
+						data: undefined,
+					});
 			}),
 		onSuccess: () => {
 			startTransition(() => {
 				router.push(
 					buildEnv.NEXT_PUBLIC_IS_CAP === "true"
 						? "/onboarding/custom-domain"
-						: "/onboarding/download",
+						: skipDownload
+							? consumeOnboardingNextPath("/dashboard/caps")
+							: "/onboarding/download",
 				);
 				router.refresh();
 			});
