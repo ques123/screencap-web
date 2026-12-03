@@ -28,6 +28,7 @@ import IconCapCursorMacos from "~icons/cap/cursor-macos";
 import IconCapCursorWindows from "~icons/cap/cursor-windows";
 import IconCapFilmCut from "~icons/cap/film-cut";
 import IconCapInstant from "~icons/cap/instant";
+import IconCapLogoSticker from "~icons/cap/logo-sticker";
 import IconCapMicrophone from "~icons/cap/microphone";
 import IconCapMoreVertical from "~icons/cap/more-vertical";
 import IconCapPauseCircle from "~icons/cap/pause-circle";
@@ -1833,9 +1834,9 @@ function StartupOverlay(props: {
 			>
 				<div class="text-center">
 					<div onClick={handleLogoClick} class="inline-block">
-						<IconCapLogo
+						<IconCapLogoSticker
 							class={cx(
-								"w-20 h-24 mx-auto drop-shadow-[0_0_100px_rgba(0,0,0,0.2)]",
+								"size-28 mx-auto",
 								isLogoAnimating() && "startup-logo-bounce",
 							)}
 						/>
