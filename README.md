@@ -43,8 +43,8 @@ repository is the exact code behind the hosted service and the Mac app.
 2. Sign up at [screencap.co](https://screencap.co).
 3. Record, stop, and paste the link anywhere.
 
-Prefer not to trust our download? [Build the Mac app yourself](SCREENCAP.md#build-it-yourself) from this
-repository; it still signs in to screencap.co.
+Prefer not to trust our download? [Build the Mac or Windows app yourself](SCREENCAP.md#build-it-yourself) from this
+repository (Windows: `scripts\build-from-source.ps1`); it still signs in to screencap.co.
 
 <img src=".github/readme/features.jpg" alt="Screencap features">
 

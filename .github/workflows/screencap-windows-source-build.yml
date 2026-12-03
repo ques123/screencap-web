@@ -1,0 +1,96 @@
+# Proves the "Build it yourself" route for Windows: scripts/build-from-source.ps1 builds the app from
+# the public source with NO secrets, and the installer it makes is unsigned.
+#
+# Runs only by hand, or on a push to the source-build-fix branch that touches the script, scripts/setup.js
+# or this file. It uses no secrets and does not upload the installer anywhere.
+
+name: Screencap Windows source build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [source-build-fix]
+    paths:
+      - scripts/build-from-source.ps1
+      - scripts/setup.js
+      - .github/workflows/screencap-windows-source-build.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screencap-windows-source-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Not "TARGET": vinxi reads that as its Nitro server preset.
+  WIN_TARGET: x86_64-pc-windows-msvc
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 150
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Parse the script (Windows PowerShell 5.1) and check it is ASCII only
+        shell: powershell
+        run: |
+          $path = (Resolve-Path scripts/build-from-source.ps1).Path
+          $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$errors)
+          if ($errors -and $errors.Count -gt 0) { $errors | ForEach-Object { Write-Host $_.Message }; throw "Parse errors in PowerShell $($PSVersionTable.PSVersion)" }
+          $bad = [System.IO.File]::ReadAllBytes($path) | Where-Object { $_ -gt 127 }
+          if ($bad) { throw "scripts/build-from-source.ps1 contains non-ASCII characters." }
+          Write-Host "Parsed OK in PowerShell $($PSVersionTable.PSVersion)"
+
+      - name: Parse the script (PowerShell 7)
+        shell: pwsh
+        run: |
+          $path = (Resolve-Path scripts/build-from-source.ps1).Path
+          $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$errors)
+          if ($errors -and $errors.Count -gt 0) { $errors | ForEach-Object { Write-Host $_.Message }; throw "Parse errors in PowerShell $($PSVersionTable.PSVersion)" }
+          Write-Host "Parsed OK in PowerShell $($PSVersionTable.PSVersion)"
+
+      # Only what a user installs by hand and the runner lacks: Rust, Bun and Node. Visual Studio, Git
+      # (bash) and cmake come with the runner image.
+      - name: Rust setup
+        uses: dtolnay/rust-toolchain@1.88.0
+        with:
+          targets: ${{ env.WIN_TARGET }}
+
+      - uses: ./.github/actions/setup-rust-cache
+        with:
+          target: ${{ env.WIN_TARGET }}
+          prefix-key: v1-rust-release
+          save-cache: true
+          cache-on-failure: true
+          workspaces: |
+            . -> target
+            apps/desktop-gpui -> target
+
+      # Provides Bun 1.4.0 and Node 20 (it also runs bun install, which the script repeats quickly).
+      - uses: ./.github/actions/setup-js
+
+      # The final link exhausted commit on the 16 GB runner upstream.
+      - name: Increase pagefile size
+        uses: al-cheb/configure-pagefile-action@a3b6ebd6b634da88790d9c58d4b37a7f4a7b8708 # v1.4
+        with:
+          minimum-size: 16GB
+          maximum-size: 24GB
+          disk-root: "D:"
+
+      - name: Build with scripts/build-from-source.ps1 (no secrets)
+        shell: pwsh
+        run: pwsh -NoProfile -File scripts/build-from-source.ps1
+
+      - name: Assert the installer exists and is unsigned
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem -Path "target/$env:WIN_TARGET/release/bundle/nsis" -Filter "*-setup.exe" | Select-Object -First 1
+          if (-not $installer) { throw "No installer was built." }
+          $sig = Get-AuthenticodeSignature -FilePath $installer.FullName
+          Write-Host "Installer: $($installer.FullName) ($([math]::Round($installer.Length / 1MB)) MB), signature: $($sig.Status)"
+          if ($sig.Status -ne "NotSigned") { throw "Expected an unsigned installer, got $($sig.Status)." }

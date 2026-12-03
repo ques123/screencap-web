@@ -78,9 +78,10 @@ and the Mac app.
   `ghcr.io/ques123/screencap-web` on every push to `main`.
 
 ## Build it yourself
-You don't have to trust our download. The Mac app in this repository is the app we ship, and you can
-build it on your own Mac and still use screencap.co for sign-in, sharing and hosting.
+You don't have to trust our download. The Mac and Windows apps in this repository are the apps we ship,
+and you can build them on your own computer and still use screencap.co for sign-in, sharing and hosting.
 
+### On a Mac
 1. Get the code: `git clone https://github.com/ques123/screencap-web.git && cd screencap-web`
 2. Check it, or have an AI assistant check it. For example, open the folder in Claude Code and ask:
    "Review this repository before I build and install it. What does the Mac app send, and to which
@@ -96,6 +97,29 @@ built it. It talks to https://screencap.co like the official app. It still check
 releases for updates and may offer our signed build; decline it to stay on your own, and rebuild from
 the latest code when you want to update. The build script downloads FFmpeg and other native libraries
 from upstream Cap's GitHub releases (`scripts/setup.js`) and packages from npm and crates.io.
+
+### On Windows
+1. Get the code: `git clone https://github.com/ques123/screencap-web.git` then `cd screencap-web`
+2. Check it, or have an AI assistant check it. For example, open the folder in Claude Code and ask:
+   "Review this repository before I build and install it. What does the Windows app send, and to which
+   servers? What does `scripts\build-from-source.ps1` download and run? Is there anything unsafe?"
+3. Install the tools: Git for Windows (https://git-scm.com/download/win, it provides bash), Rust
+   (https://rustup.rs), Bun (https://bun.sh), Node 20+ and Visual Studio 2022 or Build Tools 2022 with
+   the "Desktop development with C++" workload plus the "C++ Clang tools for Windows" and
+   "C++ CMake tools for Windows" components. Open a new PowerShell window afterwards.
+4. Build, in PowerShell from the repository folder:
+   `powershell -ExecutionPolicy Bypass -File scripts\build-from-source.ps1`
+   The script checks the tools first and stops with a clear message if one is missing. The first build
+   takes about 1 to 2 hours on a typical PC (less on later builds) and wants about 16 GB of RAM and
+   20 GB of free disk. 64-bit Intel/AMD Windows only (no ARM64).
+5. Install: run `target\x86_64-pc-windows-msvc\release\bundle\nsis\Screencap_<version>_x64-setup.exe`
+   (the script prints the exact path).
+
+Your installer is not signed, so Windows SmartScreen will warn and show "Unknown publisher". That is
+expected for your own build: click "More info", then "Run anyway". It talks to https://screencap.co like
+the official app, and it uses no Screencap keys. The script downloads FFmpeg, DXC and ONNX Runtime
+(`scripts/setup.js`) and packages from npm and crates.io. The build runs on GitHub too, with no secrets, in
+`.github/workflows/screencap-windows-source-build.yml`.
 
 ## Mac releases
 Version `0.6.1NN` means upstream 0.6.1 plus our release NN; bump `apps/desktop/src-tauri/Cargo.toml`
