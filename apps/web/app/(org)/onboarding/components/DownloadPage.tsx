@@ -1,7 +1,7 @@
 "use client";
 
 import { buildEnv } from "@cap/env";
-import { faApple } from "@fortawesome/free-brands-svg-icons";
+import { faApple, faWindows } from "@fortawesome/free-brands-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCapChromeExtension } from "hooks/useCapChromeExtension";
 import { useDetectPlatform } from "hooks/useDetectPlatform";
@@ -51,10 +51,14 @@ const macs = [
 	},
 ];
 
-// What each kind of device is offered. Only Macs have an app to download.
+// What each kind of device is offered. Only Macs and Windows PCs have an app to download.
 const copy: Record<DownloadVariant, { title: string; lead: string }> = {
 	mac: {
 		title: "Download the Mac app",
+		lead: "Pick how you want to record. You can use both.",
+	},
+	windows: {
+		title: "Download the Windows app",
 		lead: "Pick how you want to record. You can use both.",
 	},
 	browser: {
@@ -63,7 +67,7 @@ const copy: Record<DownloadVariant, { title: string; lead: string }> = {
 	},
 	mobile: {
 		title: "Record from your computer",
-		lead: "Screencap records on a Mac or in a desktop browser. Open screencap.co on your computer to make your first recording.",
+		lead: "Screencap records on a Mac, on Windows or in a desktop browser. Open screencap.co on your computer to make your first recording.",
 	},
 };
 
@@ -132,9 +136,9 @@ export function DownloadPage({
 			<div className="flex flex-col gap-10 items-center pt-24 pb-10 md:pt-28 w-full max-w-[1000px] mx-auto">
 				<div className="space-y-3 text-center">
 					<h1 className="sc-display text-4xl sm:text-5xl lg:text-6xl">
-						{variant === "mac" && (
+						{(variant === "mac" || variant === "windows") && (
 							<FontAwesomeIcon
-								icon={faApple}
+								icon={variant === "windows" ? faWindows : faApple}
 								aria-hidden="true"
 								className="mr-[0.25em] -translate-y-[0.06em] !h-[0.85em] !w-auto align-middle"
 							/>
@@ -237,12 +241,41 @@ export function DownloadPage({
 									href="/download"
 									className="font-semibold underline text-[#1e66b8]"
 								>
-									a Mac app
+									desktop apps for Mac and Windows
 								</a>
-								, and a Windows app is coming soon.
+								.
 							</p>
 						</>
-					) : variant === "mobile" ? null : (
+					) : variant === "mobile" ? null : variant === "windows" ? (
+						<>
+							<a
+								href="/windows#start"
+								target="_blank"
+								rel="noopener"
+								data-umami-event="download-windows"
+								className="sc-btn sc-btn-dark w-full sm:min-w-[260px] sm:w-auto !gap-3"
+							>
+								<FontAwesomeIcon
+									icon={faWindows}
+									aria-hidden="true"
+									className="-translate-y-0.5 !h-6 !w-auto shrink-0"
+								/>
+								Download for Windows
+							</a>
+							<p className="max-w-[460px] text-sm text-center text-[#45627f] text-pretty">
+								Windows asks you to confirm the first time. The download page
+								shows what to click.
+							</p>
+							<button
+								type="button"
+								className="sc-btn sc-btn-light sc-btn-sm"
+								disabled={finish.isPending || finish.isSuccess}
+								onClick={() => finish.mutate("record")}
+							>
+								Record in your browser
+							</button>
+						</>
+					) : (
 						<>
 							<div className="flex flex-col gap-5 w-full sm:flex-row sm:justify-center">
 								{macs.map((mac) => {
@@ -290,7 +323,7 @@ export function DownloadPage({
 					>
 						{finish.isPending
 							? "One moment..."
-							: variant === "mac"
+							: variant === "mac" || variant === "windows"
 								? "Continue"
 								: "Go to dashboard"}
 					</button>

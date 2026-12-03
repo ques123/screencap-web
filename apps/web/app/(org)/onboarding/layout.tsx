@@ -31,7 +31,9 @@ export default async function OnboardingLayout({
 				completedSteps={completedSteps}
 				showDownload={!hasDesktopApp}
 				lastStepLabel={
-					isCap || downloadVariant === "mac" ? "Download" : "Start recording"
+					isCap || downloadVariant === "mac" || downloadVariant === "windows"
+						? "Download"
+						: "Start recording"
 				}
 			/>
 			{children}

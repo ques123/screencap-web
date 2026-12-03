@@ -14,7 +14,7 @@ export default function Stepper({
 }: {
 	/** False when the person already has the desktop app: there is no download step. */
 	showDownload?: boolean;
-	/** What the last step is called: only Macs have something to download. */
+	/** What the last step is called: only Macs and Windows PCs have something to download. */
 	lastStepLabel?: string;
 	completedSteps: {
 		welcome?: boolean;

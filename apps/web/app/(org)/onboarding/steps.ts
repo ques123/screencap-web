@@ -27,10 +27,10 @@ export function getOnboardingSteps(
 }
 
 /** What the last onboarding step offers, by the device the person is on. */
-export type DownloadVariant = "mac" | "browser" | "mobile";
+export type DownloadVariant = "mac" | "windows" | "browser" | "mobile";
 
 /**
- * Screencap ships a Mac app only. Other computers record in the browser, and
+ * Screencap ships a Mac app and a Windows app. Linux and ChromeOS record in the browser, and
  * phones and tablets cannot record at all, so each gets its own page.
  * iPadOS reports a Mac user agent; `maxTouchPoints` (browser only) tells it apart.
  */
@@ -41,6 +41,7 @@ export function getDownloadVariant(
 	if (/Android|iPhone|iPad|iPod|Mobile/i.test(userAgent)) return "mobile";
 	if (/Macintosh|Mac OS X/i.test(userAgent))
 		return maxTouchPoints > 1 ? "mobile" : "mac";
-	if (/Windows|Linux|CrOS|X11/i.test(userAgent)) return "browser";
+	if (/Windows/i.test(userAgent)) return "windows";
+	if (/Linux|CrOS|X11/i.test(userAgent)) return "browser";
 	return "mac";
 }

@@ -52,8 +52,11 @@ describe("getDownloadVariant", () => {
 		expect(getDownloadVariant(UA.mac)).toBe("mac");
 	});
 
+	it("offers the Windows app on Windows", () => {
+		expect(getDownloadVariant(UA.windows)).toBe("windows");
+	});
+
 	it("offers browser recording on other computers", () => {
-		expect(getDownloadVariant(UA.windows)).toBe("browser");
 		expect(getDownloadVariant(UA.linux)).toBe("browser");
 		expect(getDownloadVariant(UA.chromeOs)).toBe("browser");
 	});

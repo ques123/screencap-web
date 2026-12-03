@@ -9,6 +9,7 @@ import {
 	users,
 } from "@cap/database/schema";
 import {
+	desktopClient,
 	desktopVersion,
 	noteUserClient,
 } from "@cap/database/screencap-clients";
@@ -79,7 +80,11 @@ function noteRequestClient(
 ) {
 	const version = desktopVersion({ get: (name) => c.req.header(name) });
 	if (version) {
-		void noteUserClient({ userId, client: "desktop", version });
+		void noteUserClient({
+			userId,
+			client: desktopClient({ get: (name) => c.req.header(name) }),
+			version,
+		});
 		return;
 	}
 	if (keySource === "extension" || keySource === "mobile")

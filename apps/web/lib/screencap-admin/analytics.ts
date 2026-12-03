@@ -168,7 +168,15 @@ export function bucketSourcesDaily(
 }
 
 export function emptyPlatforms(): Record<StatsPlatform, number> {
-	return { mac: 0, browser: 0, guest: 0, extension: 0, upload: 0, other: 0 };
+	return {
+		mac: 0,
+		windows: 0,
+		browser: 0,
+		guest: 0,
+		extension: 0,
+		upload: 0,
+		other: 0,
+	};
 }
 
 /**
@@ -184,6 +192,8 @@ export function platformFor(
 		switch (client) {
 			case "desktop":
 				return "mac";
+			case "windows":
+				return "windows";
 			case "web-recorder":
 				return detail === "guest" ? "guest" : "browser";
 			case "extension":

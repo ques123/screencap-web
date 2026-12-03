@@ -13,6 +13,8 @@
 	 |
 	<a href="https://screencap.co/download">Download for Mac</a>
 	 |
+	<a href="https://screencap.co/windows">Download for Windows</a>
+	 |
 	<a href="SCREENCAP.md#build-it-yourself">Build it yourself</a>
 	 |
 	<a href="SCREENCAP.md">What we changed</a>
@@ -22,7 +24,7 @@
 
 Screencap is a free screen recorder with instant share links, run at [screencap.co](https://screencap.co)
 by Dharma Loop LLC. It is an open-source fork of [Cap](https://github.com/CapSoftware/Cap), and this
-repository is the exact code behind the hosted service and the Mac app.
+repository is the exact code behind the hosted service and the Mac and Windows apps.
 
 ## Features
 
@@ -32,14 +34,14 @@ repository is the exact code behind the hosted service and the Mac app.
 - **Transcripts, titles and summaries.** Bring your own [OpenRouter](https://openrouter.ai) key and pick the models; prices are shown per hour of video. Titles are drafted while you are still recording.
 - **Comments and views.** Viewers can comment and react, and you see how many times a recording was watched.
 - **Private or password-protected links.**
-- **Browser recording** on Windows and Linux, straight from the dashboard.
+- **Browser recording** on any computer, straight from the dashboard.
 - **Free.** No plans, no seats, no upgrade prompts.
 
 <img src=".github/readme/how-it-works.jpg" alt="Record, Stop, Share the link">
 
 ## Get started
 
-1. Download the Mac app from [screencap.co/download](https://screencap.co/download) (Apple Silicon or Intel), or record in your browser on Windows and Linux.
+1. Download the Mac app from [screencap.co/download](https://screencap.co/download) (Apple Silicon or Intel) or the Windows app from [screencap.co/windows](https://screencap.co/windows), or record in your browser on Linux.
 2. Sign up at [screencap.co](https://screencap.co).
 3. Record, stop, and paste the link anywhere.
 

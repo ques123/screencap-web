@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "./index.ts";
 import {
 	authApiKeys,
@@ -21,6 +21,13 @@ function clean(value: string | null | undefined, max: number) {
 
 export function desktopVersion(headers: HeaderSource): string | null {
 	return clean(headers.get("x-cap-desktop-version"), 32);
+}
+
+export function desktopClient(headers: HeaderSource): ScreencapClient {
+	return clean(headers.get("x-cap-desktop-platform"), 16)?.toLowerCase() ===
+		"windows"
+		? "windows"
+		: "desktop";
 }
 
 const BROWSERS: [RegExp, string][] = [
@@ -125,25 +132,34 @@ export async function copyVideoClient(fromVideoId: string, toVideoId: string) {
 	}
 }
 
-/** True once the Mac app has signed in to this account (any device, any version). */
-export async function userHasDesktopApp(userId: string): Promise<boolean> {
+/** Which desktop apps have signed in to this account (any device, any version). */
+export async function userDesktopApps(
+	userId: string,
+): Promise<{ mac: boolean; windows: boolean }> {
 	const id = userId as typeof screencapUserClients.$inferSelect.userId;
 	const [seen, key] = await Promise.all([
 		db()
-			.select({ one: sql<number>`1` })
+			.selectDistinct({ client: screencapUserClients.client })
 			.from(screencapUserClients)
 			.where(
 				and(
 					eq(screencapUserClients.userId, id),
-					eq(screencapUserClients.client, "desktop"),
+					inArray(screencapUserClients.client, ["desktop", "windows"]),
 				),
-			)
-			.limit(1),
+			),
 		db()
 			.select({ one: sql<number>`1` })
 			.from(authApiKeys)
 			.where(and(eq(authApiKeys.userId, id), eq(authApiKeys.source, "desktop")))
 			.limit(1),
 	]);
-	return seen.length > 0 || key.length > 0;
+	const windows = seen.some((s) => s.client === "windows");
+	const mac = seen.some((s) => s.client === "desktop");
+	return { mac: mac || (key.length > 0 && !windows), windows };
+}
+
+/** True once a desktop app (Mac or Windows) has signed in to this account. */
+export async function userHasDesktopApp(userId: string): Promise<boolean> {
+	const { mac, windows } = await userDesktopApps(userId);
+	return mac || windows;
 }

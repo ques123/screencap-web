@@ -4,8 +4,9 @@ import { Button } from "@cap/ui";
 import { faDownload } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCapChromeExtension } from "hooks/useCapChromeExtension";
+import { useDesktopPlatform } from "hooks/useDesktopPlatform";
 import { ChromeRecorderButton } from "@/components/ChromeRecorderButton";
-import { MacAppButton } from "@/components/MacAppButton";
+import { DesktopAppButton } from "@/components/DesktopAppButton";
 import { CHROME_EXTENSION_BUTTON_CLASS } from "@/lib/chrome-extension";
 import { useRive } from "@/lib/rive";
 import { useTheme } from "../../Contexts";
@@ -16,13 +17,17 @@ interface EmptyCapStateProps {
 	userName?: string;
 	/** The Mac app has signed in to this account. */
 	hasMacApp?: boolean;
+	/** The Windows app has signed in to this account. */
+	hasWindowsApp?: boolean;
 }
 
 export const EmptyCapState: React.FC<EmptyCapStateProps> = ({
 	userName,
 	hasMacApp = false,
+	hasWindowsApp = false,
 }) => {
 	const { theme } = useTheme();
+	const platform = useDesktopPlatform();
 	const { isChromeBrowser, isInstalled } = useCapChromeExtension();
 	const showChromeButton = isChromeBrowser || isInstalled;
 	const { RiveComponent: EmptyCap } = useRive({
@@ -45,11 +50,16 @@ export const EmptyCapState: React.FC<EmptyCapStateProps> = ({
 					</p>
 				</div>
 				<div className="flex flex-wrap gap-3 justify-center items-center mt-4">
-					{hasMacApp ? (
-						<MacAppButton hasMacApp variant="primary" size="md" />
+					{hasMacApp || hasWindowsApp ? (
+						<DesktopAppButton
+							hasMacApp={hasMacApp}
+							hasWindowsApp={hasWindowsApp}
+							variant="primary"
+							size="md"
+						/>
 					) : (
 						<Button
-							href="/download"
+							href={platform === "windows" ? "/windows" : "/download"}
 							className="flex relative gap-2 justify-center items-center"
 							variant="primary"
 						>

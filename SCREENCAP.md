@@ -21,8 +21,10 @@ and the Mac app.
 - Web: the dashboard's toolbar and empty state point people at the apps they don't have yet:
   `ChromeRecorderButton` shows "Record with extension" when the Screencap extension is installed (it stamps
   `data-cap-chrome-extension-installed` on screencap.co pages), "Add to Chrome" in Chrome without it, nothing
-  elsewhere; `MacAppButton` (Macs only) shows "Open Mac app" once the app has signed in to the account
-  (`userHasDesktopApp`: `screencap_user_clients` or a desktop auth key), "Get the Mac app" otherwise.
+  elsewhere; `DesktopAppButton` (Macs and Windows PCs only) shows "Open Mac app" / "Open Windows app" once that app has
+  signed in to the account (`userDesktopApps`: `screencap_user_clients` client `desktop` = Mac, `windows` = Windows,
+  set from the `X-Cap-Desktop-Platform` header; a desktop auth key counts as Mac unless Windows has signed in),
+  "Get the Mac app" / "Get the Windows app" otherwise. `userHasDesktopApp` means either.
 - Web: the admin panel shows where each user signed up from (`screencap_user_sources`, migration 0056):
   `SIGNUP_SOURCE_SNIPPET` (`@cap/database/screencap-sources`, run in the root layout and copied to the
   deploy repo's `site/assets/ref.js`; keep both in step) sets a first-touch `sc_ref` cookie on the first

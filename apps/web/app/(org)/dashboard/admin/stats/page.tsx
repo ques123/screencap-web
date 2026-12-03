@@ -121,6 +121,7 @@ function Bars({
 
 const platformLabels: Record<StatsPlatform, string> = {
 	mac: "Mac app",
+	windows: "Windows app",
 	browser: "Browser, signed in",
 	guest: "Browser, no account",
 	extension: "Chrome extension",
@@ -128,7 +129,13 @@ const platformLabels: Record<StatsPlatform, string> = {
 	other: "Other",
 };
 
-const alwaysShown: StatsPlatform[] = ["mac", "browser", "guest", "extension"];
+const alwaysShown: StatsPlatform[] = [
+	"mac",
+	"windows",
+	"browser",
+	"guest",
+	"extension",
+];
 
 export default async function AdminStatsPage({
 	searchParams,

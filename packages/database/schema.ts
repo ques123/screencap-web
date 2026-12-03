@@ -1026,6 +1026,7 @@ export const screencapToolEvents = mysqlTable(
 
 export type ScreencapClient =
 	| "desktop"
+	| "windows"
 	| "web-recorder"
 	| "web-upload"
 	| "loom-import"

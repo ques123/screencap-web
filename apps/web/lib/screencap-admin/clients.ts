@@ -15,6 +15,7 @@ type UserId = typeof screencapUserClients.$inferSelect.userId;
 
 const LABELS: Record<ScreencapClient, string> = {
 	desktop: "Mac app",
+	windows: "Windows app",
 	"web-recorder": "Web recorder",
 	"web-upload": "Upload",
 	"loom-import": "Loom import",
@@ -117,6 +118,7 @@ export async function getUserClients(
 	const seenClients = new Set(seen.map((s) => s.client));
 	for (const key of keys) {
 		if (key.source === "unknown" || seenClients.has(key.source)) continue;
+		if (key.source === "desktop" && seenClients.has("windows")) continue;
 		seenClients.add(key.source);
 		installed.push({
 			label: clientLabel(key.source),
@@ -181,6 +183,12 @@ export async function appsForUsers(
 			s.client,
 			[clientLabel(s.client), s.version].filter(Boolean).join(" "),
 		);
-	for (const k of keys) add(String(k.userId), k.source, clientLabel(k.source));
+	const windowsUsers = new Set(
+		seen.filter((s) => s.client === "windows").map((s) => String(s.userId)),
+	);
+	for (const k of keys) {
+		if (k.source === "desktop" && windowsUsers.has(String(k.userId))) continue;
+		add(String(k.userId), k.source, clientLabel(k.source));
+	}
 	return out;
 }
