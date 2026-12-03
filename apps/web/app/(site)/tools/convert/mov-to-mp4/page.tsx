@@ -220,7 +220,7 @@ export default function MOVToMP4Page() {
 				"Screencap exports your screen recordings as MP4, so there is nothing to convert. Or skip the file and share a link that plays in any browser.",
 			buttonText: "Sign up free",
 			buttonHref: "/signup?from=tool-mov-to-mp4",
-			secondaryButtonText: "Download for Mac",
+			secondaryButtonText: "Download",
 			secondaryButtonHref: "/download",
 		},
 	};

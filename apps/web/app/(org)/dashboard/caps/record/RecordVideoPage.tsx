@@ -3,6 +3,7 @@
 import { Button } from "@cap/ui";
 import { faDownload } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { useDesktopPlatform } from "hooks/useDesktopPlatform";
 import { ChevronDown } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useId, useRef, useState } from "react";
@@ -10,7 +11,14 @@ import { ChromeRecorderButton } from "@/components/ChromeRecorderButton";
 import { CHROME_EXTENSION_BUTTON_CLASS } from "@/lib/chrome-extension";
 import { WebRecorderDialog } from "../components/web-recorder-dialog/web-recorder-dialog";
 
-export const RecordVideoPage = () => {
+export const RecordVideoPage = ({
+	hasWindowsApp = false,
+}: {
+	/** The Windows app has signed in to this account. */
+	hasWindowsApp?: boolean;
+}) => {
+	const platform = useDesktopPlatform();
+	const windows = platform === "windows";
 	const checkingRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	const openDesktop = useCallback(() => {
@@ -33,10 +41,10 @@ export const RecordVideoPage = () => {
 				document.removeEventListener("visibilitychange", onChange);
 				window.removeEventListener("pagehide", onChange);
 				window.removeEventListener("blur", onChange);
-				window.location.assign("/download");
+				window.location.assign(windows ? "/windows" : "/download");
 			}
 		}, 1500);
-	}, []);
+	}, [windows]);
 
 	return (
 		<div
@@ -52,15 +60,26 @@ export const RecordVideoPage = () => {
 							</p>
 						</div>
 						<div className="flex flex-wrap gap-3 justify-center items-center mt-4">
-							<Button
-								onClick={openDesktop}
-								className="flex relative gap-2 justify-center items-center"
-								variant="primary"
-							>
-								<FontAwesomeIcon className="size-3.5" icon={faDownload} />
-								Open the desktop app
-							</Button>
-							<p className="text-sm text-gray-10">or</p>
+							{platform === null ? null : windows && !hasWindowsApp ? (
+								<Button
+									href="/windows"
+									className="flex relative gap-2 justify-center items-center"
+									variant="primary"
+								>
+									<FontAwesomeIcon className="size-3.5" icon={faDownload} />
+									Get the Windows app
+								</Button>
+							) : (
+								<Button
+									onClick={openDesktop}
+									className="flex relative gap-2 justify-center items-center"
+									variant="primary"
+								>
+									<FontAwesomeIcon className="size-3.5" icon={faDownload} />
+									Open the desktop app
+								</Button>
+							)}
+							{platform !== null && <p className="text-sm text-gray-10">or</p>}
 							<WebRecorderDialog />
 							<ChromeRecorderButton
 								size="sm"
@@ -110,7 +129,7 @@ const FaqAccordion = () => {
 		{
 			id: "install",
 			q: "Do I need to install the app?",
-			a: "No. You can record in your browser. For system audio and advanced editing, use the Mac app.",
+			a: "No. You can record in your browser. For system audio and advanced editing, use the Mac or Windows app.",
 		},
 	];
 

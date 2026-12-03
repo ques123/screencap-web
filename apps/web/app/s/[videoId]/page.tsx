@@ -80,6 +80,7 @@ import {
 import { optionFromTOrFirst } from "@/utils/effect";
 import { isAiGenerationEnabled } from "@/utils/flags";
 import { isE2eeFlag } from "./_components/e2ee/key-acquisition";
+import { FinishSetupDialog } from "./_components/FinishSetupDialogLazy";
 import { LinkCopiedBanner } from "./_components/LinkCopiedBanner";
 import { PasswordOverlay } from "./_components/PasswordOverlay";
 import { PendingRecordingShare } from "./_components/PendingRecordingShare";
@@ -970,8 +971,17 @@ async function AuthorizedContent({
 	// knows which view is active. Gutters moved into Share too — the comments
 	// rail is flush to the viewport edge, so only the video column is centred
 	// in a container.
+	// Someone who signed up from the desktop app reaches their own recording
+	// before any web onboarding: ask for their name here, in a dialog.
+	const needsAccountSetup =
+		buildEnv.NEXT_PUBLIC_IS_CAP !== "true" &&
+		user !== null &&
+		user.id === video.owner.id &&
+		(!user.name || !user.onboardingSteps?.organizationSetup);
+
 	return (
 		<div className="flex flex-col flex-1 min-h-0">
+			{needsAccountSetup && <FinishSetupDialog />}
 			<Share
 				header={
 					<ShareHeader

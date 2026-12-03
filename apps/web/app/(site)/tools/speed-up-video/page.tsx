@@ -238,10 +238,10 @@ export default function SpeedControllerPage() {
 		cta: {
 			title: "Recording a walkthrough?",
 			description:
-				"Record it with Screencap instead. In the Mac app's Instant mode the share link is ready the moment you stop, and it plays in any browser. On Windows or Linux, record in Chrome or Edge.",
+				"Record it with Screencap instead. In the Mac or Windows app, Instant mode gives you the share link the moment you stop, and it plays in any browser. On Linux, record in Chrome or Edge.",
 			buttonText: "Sign up free",
 			buttonHref: "/signup?from=tool-speed-up-video",
-			secondaryButtonText: "Download for Mac",
+			secondaryButtonText: "Download",
 			secondaryButtonHref: "/download",
 		},
 	};

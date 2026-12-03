@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
 	title: "Download Screencap",
-	description: "Download Screencap for macOS (Apple Silicon and Intel).",
+	description:
+		"Download Screencap for macOS (Apple Silicon and Intel) and Windows.",
 };
 
 export default async function DownloadPage(props: {
@@ -16,7 +17,7 @@ export default async function DownloadPage(props: {
 			<h1 className="text-4xl font-semibold">Download Screencap</h1>
 			{unavailable && (
 				<p className="text-gray-11">
-					Screencap is for Mac only. On Windows or Linux, record in your browser
+					Screencap has no app for that device. On Linux, record in your browser
 					from the dashboard.
 				</p>
 			)}
@@ -35,9 +36,18 @@ export default async function DownloadPage(props: {
 					Download for Intel
 				</a>
 			</div>
+			<p className="text-gray-11">Screencap for Windows 10 and 11</p>
+			<div className="flex flex-wrap items-center justify-center gap-3">
+				<a
+					href="/windows#start"
+					className="rounded-full border border-gray-5 px-6 py-3 font-medium"
+				>
+					Download for Windows
+				</a>
+			</div>
 			<p className="text-sm text-gray-10">
-				Windows and Linux are not supported. Use the browser recorder from your
-				dashboard instead.
+				Linux is not supported. Use the browser recorder from your dashboard
+				instead.
 			</p>
 		</main>
 	);

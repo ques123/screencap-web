@@ -10,6 +10,7 @@ import {
 	videoUploads,
 } from "@cap/database/schema";
 import {
+	desktopClient,
 	desktopVersion,
 	noteVideoClient,
 } from "@cap/database/screencap-clients";
@@ -384,7 +385,7 @@ app.get(
 
 			await noteVideoClient({
 				videoId: idToUse,
-				client: "desktop",
+				client: desktopClient({ get: (name) => c.req.header(name) }),
 				version: desktopVersion({ get: (name) => c.req.header(name) }),
 				detail: isScreenshot
 					? "Screenshot"

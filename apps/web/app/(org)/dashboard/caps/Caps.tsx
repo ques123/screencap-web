@@ -12,7 +12,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ChromeRecorderButton } from "@/components/ChromeRecorderButton";
-import { MacAppButton } from "@/components/MacAppButton";
+import { DesktopAppButton } from "@/components/DesktopAppButton";
 import { CHROME_EXTENSION_BUTTON_CLASS } from "@/lib/chrome-extension";
 import { useEffectMutation, useRpcClient } from "@/lib/EffectRuntime";
 import { useVideosAnalyticsQuery } from "@/lib/Queries/Analytics";
@@ -74,12 +74,14 @@ export const Caps = ({
 	analyticsEnabled,
 	folders,
 	hasMacApp = false,
+	hasWindowsApp = false,
 }: {
 	data: VideoData;
 	count: number;
 	folders: FolderDataType[];
 	analyticsEnabled: boolean;
 	hasMacApp?: boolean;
+	hasWindowsApp?: boolean;
 }) => {
 	const router = useRouter();
 	const params = useSearchParams();
@@ -253,7 +255,9 @@ export const Caps = ({
 	);
 
 	if (count === 0 && folders.length === 0)
-		return <EmptyCapState hasMacApp={hasMacApp} />;
+		return (
+			<EmptyCapState hasMacApp={hasMacApp} hasWindowsApp={hasWindowsApp} />
+		);
 
 	return (
 		<div className="flex relative flex-col w-full h-full">
@@ -276,8 +280,9 @@ export const Caps = ({
 				<ChromeRecorderButton
 					className={`${CHROME_EXTENSION_BUTTON_CLASS} font-medium`}
 				/>
-				<MacAppButton
+				<DesktopAppButton
 					hasMacApp={hasMacApp}
+					hasWindowsApp={hasWindowsApp}
 					className={`${CHROME_EXTENSION_BUTTON_CLASS} font-medium`}
 				/>
 			</div>

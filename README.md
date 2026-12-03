@@ -13,6 +13,8 @@
 	 |
 	<a href="https://screencap.co/download">Download</a>
 	 |
+	<a href="https://screencap.co/windows">Download for Windows</a>
+	 |
 	<a href="SCREENCAP.md#build-it-yourself">Build it yourself</a>
 	 |
 	<a href="SCREENCAP.md">What we changed</a>
@@ -40,7 +42,7 @@ repository is the exact code behind the hosted service and the Mac and Windows a
 
 ## Get started
 
-1. Download the Mac app (Apple Silicon or Intel) or the Windows app (Windows 10 and 11, 64-bit) from [screencap.co/download](https://screencap.co/download), or record in your browser (Linux has no app).
+1. Download the Mac app (Apple Silicon or Intel) from [screencap.co/download](https://screencap.co/download) or the Windows app (Windows 10 and 11, 64-bit) from [screencap.co/windows](https://screencap.co/windows), or record in your browser (Linux has no app).
    Mac: macOS 13.1 or later. Windows: Windows 10 or 11, 64-bit.
 2. Sign up at [screencap.co](https://screencap.co).
 3. Record, stop, and paste the link anywhere.

@@ -180,6 +180,7 @@ export type StatsDay = StatsTotals & { day: string };
 
 export type StatsPlatform =
 	| "mac"
+	| "windows"
 	| "browser"
 	| "guest"
 	| "extension"

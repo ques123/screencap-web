@@ -234,10 +234,10 @@ export default function MP4ToGIFPage() {
 		cta: {
 			title: "Skip the GIF. Share a link.",
 			description:
-				"Screencap records your screen and gives you a link that plays in any browser, so there is no heavy GIF to attach. It is free, on the Mac or in Chrome and Edge.",
+				"Screencap records your screen and gives you a link that plays in any browser, so there is no heavy GIF to attach. It is free, on a Mac, on Windows or in Chrome and Edge.",
 			buttonText: "Sign up free",
 			buttonHref: "/signup?from=tool-mp4-to-gif",
-			secondaryButtonText: "Download for Mac",
+			secondaryButtonText: "Download",
 			secondaryButtonHref: "/download",
 		},
 	};

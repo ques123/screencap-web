@@ -11,7 +11,7 @@ import {
 	videos,
 	videoUploads,
 } from "@cap/database/schema";
-import { userHasDesktopApp } from "@cap/database/screencap-clients";
+import { userDesktopApps } from "@cap/database/screencap-clients";
 import {
 	Database,
 	ImageUploads,
@@ -330,13 +330,19 @@ export default async function CapsPage(props: PageProps<"/dashboard/caps">) {
 		),
 	).pipe(runPromise);
 
+	const desktopApps = await userDesktopApps(userId).catch(() => ({
+		mac: false,
+		windows: false,
+	}));
+
 	return (
 		<Caps
 			data={processedVideoData}
 			folders={foldersData}
 			count={totalCount}
 			analyticsEnabled
-			hasMacApp={await userHasDesktopApp(userId).catch(() => false)}
+			hasMacApp={desktopApps.mac}
+			hasWindowsApp={desktopApps.windows}
 		/>
 	);
 }

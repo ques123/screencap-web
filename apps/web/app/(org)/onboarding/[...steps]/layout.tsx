@@ -1,5 +1,6 @@
-import { buildEnv } from "@cap/env";
 import { getCurrentUser } from "@cap/database/auth/session";
+import { userHasDesktopApp } from "@cap/database/screencap-clients";
+import { buildEnv } from "@cap/env";
 import { redirect } from "next/navigation";
 import { getOnboardingSteps, type OnboardingStep } from "../steps";
 
@@ -19,7 +20,11 @@ export default async function OnboardingStepLayout({
 	const steps = user.onboardingSteps || {};
 	const currentStep = (await params).steps?.[0] ?? "welcome";
 
-	const ordered = getOnboardingSteps(buildEnv.NEXT_PUBLIC_IS_CAP === "true");
+	const isCap = buildEnv.NEXT_PUBLIC_IS_CAP === "true";
+	const hasDesktopApp = isCap
+		? false
+		: await userHasDesktopApp(user.id).catch(() => false);
+	const ordered = getOnboardingSteps(isCap, hasDesktopApp);
 	const isComplete = (s: OnboardingStep) =>
 		s === "welcome"
 			? Boolean(steps.welcome && user.name)
@@ -31,7 +36,17 @@ export default async function OnboardingStepLayout({
 						? Boolean(steps.inviteTeam)
 						: Boolean(steps.download);
 
-	const firstIncomplete = ordered.find((s) => !isComplete(s)) ?? "download";
+	const firstIncomplete = ordered.find((s) => !isComplete(s));
+
+	// Nothing left for this person (their desktop app is already signed in, so there
+	// is no download step): onboarding is over.
+	if (!firstIncomplete) {
+		if (ordered.includes("download")) {
+			if (currentStep !== "download") redirect("/onboarding/download");
+			return children;
+		}
+		redirect("/dashboard/caps");
+	}
 
 	if (currentStep !== firstIncomplete) {
 		redirect(`/onboarding/${firstIncomplete}`);
