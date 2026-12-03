@@ -1,0 +1,200 @@
+# Screencap for Windows: build the NSIS installer and Authenticode-sign it with
+# Azure Artifact Signing (account dharmaloop-signing, Public Trust profile
+# dharmaloop-public-trust, subject "Dharma Loop LLC").
+#
+# Derived from upstream Cap's desktop-release.yml Windows job, with SignPath
+# replaced by Microsoft's artifact-signing-action running in the job:
+#   1. build the binaries and a first NSIS bundle (Tauri patches Screencap.exe
+#      with the NSIS marker during that first bundle, so sign after it)
+#   2. stage the five first-party executables, sign them, restore them
+#   3. rebundle the installer from the signed executables, sign the installer
+#   4. verify the installer and every executable inside it
+#
+# It only produces a workflow artifact. It never creates a GitHub release and
+# never touches the Tauri updater feed: updater artifacts are switched off, so
+# the updater private key is not needed here.
+#
+# Secrets: AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET (Entra app
+# screencap-windows-signing, role "Artifact Signing Certificate Profile Signer").
+# GitHub never passes secrets to workflows run from forks' pull requests.
+
+name: Screencap Windows build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [windows-signing]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screencap-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TARGET: x86_64-pc-windows-msvc
+  SIGNING_ENDPOINT: https://eus.codesigning.azure.net
+  SIGNING_ACCOUNT: dharmaloop-signing
+  SIGNING_PROFILE: dharmaloop-public-trust
+  # Updater artifacts off for this build (see header).
+  NO_UPDATER_CONFIG: '{"bundle":{"createUpdaterArtifacts":false}}'
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 150
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Rust setup
+        uses: dtolnay/rust-toolchain@1.88.0
+        with:
+          targets: ${{ env.TARGET }}
+
+      - uses: ./.github/actions/setup-rust-cache
+        with:
+          target: ${{ env.TARGET }}
+          prefix-key: v1-rust-release
+          save-cache: true
+          cache-on-failure: true
+          workspaces: |
+            . -> target
+            apps/desktop-gpui -> target
+
+      - uses: ./.github/actions/setup-js
+
+      - name: Create .env file in root
+        shell: bash
+        run: |
+          VERSION="$(sed -n 's/^version = "\(.*\)"$/\1/p' apps/desktop/src-tauri/Cargo.toml | head -1)"
+          test -n "$VERSION"
+          {
+            echo "appVersion=$VERSION"
+            echo "VITE_ENVIRONMENT=production"
+            echo "VITE_SERVER_URL=https://screencap.co"
+            echo "NEXT_PUBLIC_WEB_URL=https://screencap.co"
+            echo "NEXTAUTH_URL=https://screencap.co"
+            echo "RUST_TARGET_TRIPLE=$TARGET"
+          } >> .env
+          echo "Building Screencap $VERSION for $TARGET"
+
+      - name: Run cap-setup
+        shell: bash
+        run: bun run cap-setup
+        env:
+          RUST_TARGET_TRIPLE: ${{ env.TARGET }}
+
+      - name: Build desktop binaries
+        shell: bash
+        run: ./scripts/build-desktop-binaries.sh "$TARGET"
+
+      # The final link exhausted commit on the 16 GB runner upstream.
+      - name: Increase pagefile size
+        uses: al-cheb/configure-pagefile-action@a3b6ebd6b634da88790d9c58d4b37a7f4a7b8708 # v1.4
+        with:
+          minimum-size: 16GB
+          maximum-size: 24GB
+          disk-root: "D:"
+
+      - name: Build app (first, unsigned bundle)
+        working-directory: apps/desktop
+        shell: bash
+        run: bun run build:tauri --target "$TARGET" --config src-tauri/tauri.prod.conf.json --config "$NO_UPDATER_CONFIG" --bundles nsis
+        env:
+          # https://github.com/tauri-apps/tauri-action/issues/740
+          CI: false
+          RUST_TARGET_TRIPLE: ${{ env.TARGET }}
+          TURBO_FORCE: true
+
+      - name: Stage Windows payload for signing
+        shell: pwsh
+        run: |
+          ./scripts/windows-release-signing.ps1 -Operation Stage -Target "$env:TARGET" -WorkspaceRoot "$env:GITHUB_WORKSPACE"
+          # Restore reads the signed copies from signed-windows-payload/.
+          Copy-Item -Recurse -Force "target/$env:TARGET/release/windows-signing/payload" "signed-windows-payload"
+
+      - name: Sign payload executables (Azure Artifact Signing)
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ env.SIGNING_ENDPOINT }}
+          signing-account-name: ${{ env.SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ env.SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\signed-windows-payload
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-digest: SHA256
+          description: Screencap
+          description-url: https://screencap.co
+
+      - name: Restore and verify signed payload
+        shell: pwsh
+        run: ./scripts/windows-release-signing.ps1 -Operation Restore -Target "$env:TARGET" -WorkspaceRoot "$env:GITHUB_WORKSPACE"
+
+      - name: Rebundle installer from signed executables
+        working-directory: apps/desktop
+        shell: bash
+        run: |
+          rm -f ../../target/$TARGET/release/bundle/nsis/*.exe
+          bun run tauri bundle --target "$TARGET" --bundles nsis --config src-tauri/tauri.prod.conf.json --config "$NO_UPDATER_CONFIG"
+
+      - name: Verify installer contents
+        shell: pwsh
+        run: |
+          $installers = @(Get-ChildItem -Path "target/$env:TARGET/release/bundle/nsis" -Filter *.exe)
+          if ($installers.Count -ne 1) { throw "Expected one NSIS installer, found $($installers.Count)." }
+          $sevenZip = Get-Command 7z -ErrorAction Stop
+          $requiredFiles = @(
+            "Screencap.exe", "cap-muxer.exe", "cap-exporter.exe", "cap-cli.exe", "cap-gpui.exe",
+            "avcodec-61.dll", "avformat-61.dll", "avutil-59.dll", "swresample-5.dll", "swscale-8.dll"
+          )
+          $contents = & $sevenZip.Source l -slt $installers[0].FullName
+          if ($LASTEXITCODE -ne 0) { throw "Could not inspect '$($installers[0].Name)'." }
+          foreach ($file in $requiredFiles) {
+            if ($contents -notcontains "Path = $file") { throw "Installer is missing bundled '$file'." }
+          }
+
+      - name: Sign installer (Azure Artifact Signing)
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ env.SIGNING_ENDPOINT }}
+          signing-account-name: ${{ env.SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ env.SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\target\${{ env.TARGET }}\release\bundle\nsis
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-digest: SHA256
+          description: Screencap Setup
+          description-url: https://screencap.co
+
+      - name: Verify installer signature and signed payload inside it
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem -Path "target/$env:TARGET/release/bundle/nsis" -Filter *.exe | Select-Object -First 1
+          $sig = Get-AuthenticodeSignature -FilePath $installer.FullName
+          if ($sig.Status -ne "Valid") { throw "Installer signature is $($sig.Status)." }
+          if ($sig.SignerCertificate.Subject -notmatch "O=Dharma Loop LLC") {
+            throw "Installer signed by unexpected subject: $($sig.SignerCertificate.Subject)"
+          }
+          if ($null -eq $sig.TimeStamperCertificate) { throw "Installer signature has no timestamp." }
+          Write-Host "Installer: $($installer.Name)"
+          Write-Host "Signer:    $($sig.SignerCertificate.Subject)"
+          Write-Host "Timestamp: $($sig.TimeStamperCertificate.Subject)"
+          ./scripts/windows-release-signing.ps1 -Operation VerifyInstaller -Target "$env:TARGET" -WorkspaceRoot "$env:GITHUB_WORKSPACE" -InstallerPath $installer.FullName
+
+      - name: Upload signed installer
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: screencap-windows-signed-${{ github.sha }}
+          path: |
+            target/${{ env.TARGET }}/release/bundle/nsis/*.exe
+            target/${{ env.TARGET }}/release/windows-signing/payload-manifest.json
+          if-no-files-found: error
+          retention-days: 14

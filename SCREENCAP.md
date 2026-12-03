@@ -111,6 +111,19 @@ locked Mac is fine), notarizes and staples the DMG, then packs and signs the upd
 `latest.json`. The app checks `releases/latest/download/latest.json` a minute after launch and every
 two hours. A team's first notarizations can take hours; the script waits and survives network drops.
 
+## Windows builds (signed, not released yet)
+`.github/workflows/screencap-windows.yml` (manual run, or a push to the `windows-signing` branch) builds the
+NSIS installer on `windows-2022` and Authenticode-signs the five first-party executables and the installer
+with Azure Artifact Signing: account `dharmaloop-signing` (East US), Public Trust profile
+`dharmaloop-public-trust`, subject `CN=Dharma Loop LLC, O=Dharma Loop LLC, L=Cheyenne, S=Wyoming, C=US`.
+It replaces upstream's SignPath step but keeps `scripts/windows-release-signing.ps1` (stage, restore,
+verify the installer's payload hashes). Output is a workflow artifact only: no GitHub release, and updater
+artifacts are off, so Windows users get no auto-update yet.
+
+Repo secrets `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` belong to the Entra app
+`screencap-windows-signing` (role "Artifact Signing Certificate Profile Signer"); the same values are in
+`~/.config/screencap/azure-signing.env` on Chris's Mac. The client secret expires 2027-06-07.
+
 Updating from upstream: `git fetch upstream && git rebase upstream/main`, resolve conflicts, run the
 web unit tests (`cd apps/web && bunx vitest run __tests__/unit`), push.
 
