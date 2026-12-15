@@ -173,3 +173,32 @@ before sign-in: the recording stays in the tab until the guest presses Stop and 
 - `POST /api/record/claim { videoId }` (session and ownership required, idempotent): sets
   `screencap_video_clients.detail = "guest"` on that video so the admin panel can count guest conversions.
 - Funnel events (Umami and Matomo): `guest-record-start|stop|email|verified|blocked|uploaded|download`.
+
+## Free and Pro plans
+
+Screencap has its own plan system, separate from upstream Cap billing. Upstream's `userIsPro()` and
+`NEXT_PUBLIC_IS_CAP` are left alone on purpose: flipping either one switches on upstream limits (5-minute
+recordings and about 25 other gates) for everyone.
+
+- **Rules.** Free: a video expires `freeRetentionDays` (default 14) after `videos.createdAt`. Pro ($5 a month through
+  Stripe): videos do not expire. Accounts created before the launch moment are Pro at no charge.
+- **Switch.** The admin setting `proLaunchAt` (Admin, Settings) turns the whole system on. While it is empty everyone
+  is Pro, nothing expires and no plan UI shows.
+- **Plan decision.** `apps/web/lib/screencap-plan.ts` (`getScreencapPlan`). Order: not launched, admin override
+  (`screencap_user_admin.proOverride`), paying (`screencap_subscriptions.status` active, trialing or past_due), early
+  member, free.
+- **Expiry = archive.** `apps/web/lib/screencap-archive.ts` copies the `videos` row and its `video_uploads` rows into
+  `screencap_archived_videos` and deletes them, the same pattern as moderation removal, so every serving path stops
+  finding the video. Stored files are never touched. Becoming Pro restores every archived video of that account.
+- **Daily job.** `POST /api/admin/expire` (`apps/web/lib/screencap-expiry.ts`), called once a day by a systemd timer
+  with the cron secret. Each run archives videos that are past the limit and were warned at least 20 hours earlier,
+  then emails each free owner one list of the videos that expire within the next 24 hours.
+  `SCREENCAP_EXPIRY_DRY_RUN=1` makes it count without writing or sending.
+- **Expired link.** `/s/<id>` and `/embed/<id>` show "This video has expired" for an archived id and email the owner
+  that someone tried to watch (at most once a day per video, never for bots, prefetches, the owner or admins).
+- **Billing.** `POST /api/screencap/billing/checkout`, `POST /api/screencap/billing/portal`,
+  `POST /api/webhooks/screencap-stripe`, page `/dashboard/settings/plan`. Every webhook event re-reads the customer's
+  subscriptions from Stripe (`syncScreencapSubscription`), so repeated or out-of-order events are harmless.
+  Environment: `SCREENCAP_STRIPE_SECRET_KEY`, `SCREENCAP_STRIPE_WEBHOOK_SECRET`, `SCREENCAP_STRIPE_PRICE_ID`. Do not set
+  upstream's `STRIPE_SECRET_KEY`.
+- **Wording.** Emails and pages say a video "expires". They never say it is deleted, because the archived copy is kept.
