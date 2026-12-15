@@ -17,16 +17,83 @@ export const UsageButton = memo(
 		subscribed: boolean;
 		toggleMobileNav?: () => void;
 	}) => {
-		const { sidebarCollapsed, shareableLinkUsage, setUpgradeModalOpen } =
+		const { sidebarCollapsed, shareableLinkUsage, setUpgradeModalOpen, user } =
 			useDashboardContext();
+
+		// Screencap's own plans. Upstream's "subscribed" is true for everyone here, so once the paid
+		// plan has launched this box shows the account's real plan instead.
+		const screencapPlan = user?.screencapPlan;
+		if (screencapPlan && screencapPlan.reason !== "not_launched") {
+			const free = screencapPlan.plan === "free";
+			const summary = free
+				? `Free plan. Videos expire after ${screencapPlan.retentionDays} days.`
+				: "Pro. Your videos do not expire.";
+			if (sidebarCollapsed) {
+				return (
+					<Tooltip position="right" content={summary}>
+						<Link
+							className="flex justify-center mx-auto w-full"
+							href="/dashboard/settings/plan"
+							onClick={toggleMobileNav}
+						>
+							<Button
+								size="lg"
+								className="overflow-hidden p-0 w-10 h-10 rounded-full truncate min-w-[unset] max-w-10"
+								variant="blue"
+								aria-label={free ? "Upgrade to Pro" : "Pro"}
+							>
+								{free ? (
+									<Sparkles className="text-white size-4" />
+								) : (
+									<FontAwesomeIcon
+										className="text-white size-4"
+										icon={faCheck}
+									/>
+								)}
+							</Button>
+						</Link>
+					</Tooltip>
+				);
+			}
+			return (
+				<div className="p-3 w-full rounded-xl bg-gray-3">
+					<div className="flex justify-between items-center">
+						<span className="text-xs font-medium text-gray-11">
+							{free ? "Free plan" : "Videos"}
+						</span>
+						<span className="text-xs font-semibold text-gray-12">
+							{free
+								? `Videos expire after ${screencapPlan.retentionDays} days`
+								: "Do not expire"}
+						</span>
+					</div>
+					<Link
+						className="block mt-3"
+						href="/dashboard/settings/plan"
+						onClick={toggleMobileNav}
+					>
+						<Button size="sm" variant="blue" className="w-full">
+							{free ? (
+								<p className="text-white">Upgrade to Pro</p>
+							) : (
+								<>
+									<FontAwesomeIcon
+										className="mr-1 text-white size-4"
+										icon={faCheck}
+									/>
+									<p className="text-white">Pro</p>
+								</>
+							)}
+						</Button>
+					</Link>
+				</div>
+			);
+		}
 
 		if (subscribed) {
 			if (sidebarCollapsed) {
 				return (
-					<Tooltip
-						position="right"
-						content="Pro. Unlimited shareable links."
-					>
+					<Tooltip position="right" content="Pro. Unlimited shareable links.">
 						<Link
 							className="flex justify-center mx-auto w-full"
 							href="/dashboard/settings/workspace"

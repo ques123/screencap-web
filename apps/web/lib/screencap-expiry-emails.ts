@@ -75,7 +75,7 @@ export async function sendExpiryWarningEmail(input: {
 			videos: input.videos,
 			retentionDays: input.retentionDays,
 			webUrl: serverEnv().WEB_URL,
-			manageNotificationsUrl: manageUrl(),
+			// No "disable this notification" link: there is no setting for this notice.
 		}) as Element,
 	);
 }
