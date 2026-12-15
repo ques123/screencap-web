@@ -8,6 +8,7 @@ import type { ImageUpload, Video } from "@cap/web-domain";
 import { faFolderPlus, faInfoCircle } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Effect, Exit } from "effect";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -295,6 +296,19 @@ export const Caps = ({
 			/>
 			{visibleVideos.length > 0 && (
 				<>
+					{user?.screencapPlan.plan === "free" &&
+						user.screencapPlan.reason !== "not_launched" && (
+							<p className="mb-4 text-sm text-gray-10">
+								Free plan: videos expire {user.screencapPlan.retentionDays} days
+								after recording.{" "}
+								<Link
+									href="/dashboard/settings/plan"
+									className="underline text-gray-12"
+								>
+									Upgrade to Pro
+								</Link>
+							</p>
+						)}
 					<div className="flex justify-between items-center mb-6 w-full">
 						<h1 className="text-2xl font-medium text-gray-12">
 							Videos and screenshots

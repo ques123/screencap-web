@@ -7,6 +7,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { editDate } from "@/actions/videos/edit-date";
 import { editTitle } from "@/actions/videos/edit-title";
+import { useDashboardContext } from "@/app/(org)/dashboard/Contexts";
 import { Tooltip } from "@/components/Tooltip";
 import type { CapCardProps } from "./CapCard";
 
@@ -19,6 +20,16 @@ interface CapContentProps {
 	setIsSharingDialogOpen: (isSharingDialogOpen: boolean) => void;
 }
 
+/** Based on createdAt (when it was recorded), not the editable display date. */
+function expiryText(createdAt: Date, retentionDays: number): string {
+	const msLeft =
+		new Date(createdAt).getTime() + retentionDays * 86400000 - Date.now();
+	const days = Math.ceil(msLeft / 86400000);
+	if (days <= 0) return "Expires today";
+	if (days === 1) return "Expires tomorrow";
+	return `Expires in ${days} days`;
+}
+
 export const CapCardContent: React.FC<CapContentProps> = ({
 	cap,
 	userId,
@@ -28,6 +39,14 @@ export const CapCardContent: React.FC<CapContentProps> = ({
 	setIsSharingDialogOpen,
 }) => {
 	const router = useRouter();
+	const { user: planUser } = useDashboardContext();
+	const expiryLabel =
+		isOwner &&
+		!sharedCapCard &&
+		planUser?.screencapPlan.plan === "free" &&
+		planUser.screencapPlan.reason !== "not_launched"
+			? expiryText(cap.createdAt, planUser.screencapPlan.retentionDays)
+			: null;
 	const effectiveDate = cap.metadata?.customCreatedAt
 		? new Date(cap.metadata.customCreatedAt)
 		: cap.createdAt;
@@ -225,6 +244,9 @@ export const CapCardContent: React.FC<CapContentProps> = ({
 					</Tooltip>
 				)}
 			</div>
+			{expiryLabel && (
+				<p className="text-xs truncate text-gray-10">{expiryLabel}</p>
+			)}
 		</div>
 	);
 };

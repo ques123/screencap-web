@@ -11,6 +11,11 @@ export type CurrentUser = {
 	imageUrl: ImageUpload.ImageUrl | null;
 	defaultOrgId: Organisation.OrganisationId | null;
 	isPro: boolean;
+	screencapPlan: {
+		plan: "pro" | "free";
+		reason: string;
+		retentionDays: number;
+	};
 };
 
 const AuthContext = createContext<

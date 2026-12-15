@@ -70,6 +70,7 @@ function createServerEnv() {
 				.describe("Cloudflare Access application AUD tag"),
 			SCREENCAP_CRON_SECRET: z.string().optional(),
 			SCREENCAP_PURGE_DRY_RUN: z.string().optional(),
+			SCREENCAP_EXPIRY_DRY_RUN: z.string().optional(),
 			TELEGRAM_ALERT_BOT_TOKEN: z.string().optional(),
 			TELEGRAM_ALERT_CHAT_ID: z.string().optional(),
 
@@ -190,6 +191,9 @@ function createServerEnv() {
 			STRIPE_SECRET_KEY: z.string().optional(),
 			STRIPE_SAML_SSO_PRICE_ID: z.string().optional(),
 			STRIPE_WEBHOOK_SECRET: z.string().optional(),
+			SCREENCAP_STRIPE_SECRET_KEY: z.string().optional(),
+			SCREENCAP_STRIPE_WEBHOOK_SECRET: z.string().optional(),
+			SCREENCAP_STRIPE_PRICE_ID: z.string().optional(),
 			DISCORD_FEEDBACK_WEBHOOK_URL: z.string().optional(),
 			DISCORD_LOGS_WEBHOOK_URL: z.string().optional(),
 			SLACK_CLIENT_ID: z.string().optional(),

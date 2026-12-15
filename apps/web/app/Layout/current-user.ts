@@ -2,6 +2,7 @@ import { getCurrentUser } from "@cap/database/auth/session";
 import { userIsPro } from "@cap/utils";
 import { ImageUploads } from "@cap/web-backend";
 import { Effect } from "effect";
+import { getScreencapPlan } from "@/lib/screencap-plan";
 
 export const resolveCurrentUser = Effect.gen(function* () {
 	const imageUploads = yield* ImageUploads;
@@ -10,6 +11,7 @@ export const resolveCurrentUser = Effect.gen(function* () {
 		Effect.flatMap(
 			Effect.fn(function* (u) {
 				if (!u) return null;
+				const plan = yield* Effect.promise(() => getScreencapPlan(u.id));
 				return {
 					id: u.id,
 					name: u.name,
@@ -20,6 +22,11 @@ export const resolveCurrentUser = Effect.gen(function* () {
 						? yield* imageUploads.resolveImageUrl(u.image)
 						: null,
 					isPro: userIsPro(u),
+					screencapPlan: {
+						plan: plan.plan,
+						reason: plan.reason,
+						retentionDays: plan.retentionDays,
+					},
 				};
 			}),
 		),

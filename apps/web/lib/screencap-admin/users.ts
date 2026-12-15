@@ -6,6 +6,7 @@ import {
 	mcpOAuthTokens,
 	screencapArchivedVideos,
 	screencapRemovedVideos,
+	screencapSubscriptions,
 	screencapUserAdmin,
 	users,
 	videos,
@@ -20,6 +21,10 @@ import {
 	type ScreencapPlanInfo,
 	type ScreencapPlanReason,
 } from "@/lib/screencap-plan";
+import {
+	screencapStripe,
+	screencapStripeAvailable,
+} from "@/lib/screencap-stripe";
 import { isAdminEmail } from "./access";
 import { logAdminAction, telegramAlert } from "./audit";
 import { appsForUsers, getUserClients } from "./clients";
@@ -391,6 +396,30 @@ export async function signOutEverywhere(
 	}
 }
 
+/** Best effort: cancels the user's Screencap Pro subscription in Stripe now and drops the row. */
+async function cancelScreencapSubscription(userId: string) {
+	try {
+		const [row] = await db()
+			.select()
+			.from(screencapSubscriptions)
+			.where(eq(screencapSubscriptions.userId, userId as UserId))
+			.limit(1);
+		if (!row) return;
+		if (row.stripeSubscriptionId && screencapStripeAvailable()) {
+			try {
+				await screencapStripe().subscriptions.cancel(row.stripeSubscriptionId);
+			} catch (error) {
+				console.error("[screencap-admin] Stripe cancel failed", error);
+			}
+		}
+		await db()
+			.delete(screencapSubscriptions)
+			.where(eq(screencapSubscriptions.userId, userId as UserId));
+	} catch (error) {
+		console.error("[screencap-admin] subscription cleanup failed", error);
+	}
+}
+
 export async function deleteAccount(
 	userId: string,
 	a: ActionInput,
@@ -428,6 +457,7 @@ export async function deleteAccount(
 			console.error("[screencap-admin] archived videos not moved", error);
 			failures.push("archived");
 		}
+		await cancelScreencapSubscription(userId);
 		await applyBlock(userId, a.reason ?? "Account removed");
 		let notified = false;
 		if (a.notify && a.reason)

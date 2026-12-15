@@ -70,6 +70,7 @@ const Top = () => {
 		"/dashboard/settings/account": "Account Settings",
 		"/dashboard/settings/notifications": "Notification Settings",
 		"/dashboard/settings/ai": "AI & transcription",
+		"/dashboard/settings/plan": "Plan",
 		"/dashboard/spaces": "Spaces",
 		"/dashboard/spaces/browse": "Browse Spaces",
 		"/dashboard/analytics": "Analytics",

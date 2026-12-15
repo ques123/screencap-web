@@ -16,7 +16,7 @@ import {
 import { type ImageUpload, Organisation } from "@cap/web-domain";
 import { useMutation } from "@tanstack/react-query";
 import { Effect, Option } from "effect";
-import { LogOut, Sparkles } from "lucide-react";
+import { CreditCard, LogOut, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { useEffect, useId, useState } from "react";
@@ -290,6 +290,26 @@ export const Settings = () => {
 					{updateNamePending ? "Saving..." : "Save"}
 				</Button>
 			</form>
+			{user?.screencapPlan.reason !== "not_launched" && (
+				<Card className="flex flex-col gap-4 mt-6 md:flex-row md:items-center md:justify-between">
+					<div className="space-y-1">
+						<CardTitle>Plan</CardTitle>
+						<CardDescription>
+							{user?.screencapPlan.plan === "pro"
+								? "You're on Pro."
+								: "You're on the free plan."}
+						</CardDescription>
+					</div>
+					<Button
+						href="/dashboard/settings/plan"
+						size="sm"
+						variant="gray"
+						icon={<CreditCard className="size-4" />}
+					>
+						Plan
+					</Button>
+				</Card>
+			)}
 			<Card className="flex flex-col gap-4 mt-6 md:flex-row md:items-center md:justify-between">
 				<div className="space-y-1">
 					<CardTitle>AI & transcription</CardTitle>
