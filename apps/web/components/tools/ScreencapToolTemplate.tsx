@@ -78,7 +78,7 @@ export const ScreencapToolTemplate = ({
 						>
 							<a
 								href="/tools"
-								className="sc-sticker !px-3 !py-1 text-sm no-underline"
+								className="sc-sticker-note !px-3 !py-1 text-sm no-underline"
 							>
 								Free tools
 							</a>
@@ -90,7 +90,7 @@ export const ScreencapToolTemplate = ({
 							{content.description}
 						</p>
 						<div className="mt-5 flex flex-wrap items-center gap-3">
-							<span className="sc-sticker inline-flex items-center gap-2 !px-4 !py-2 text-[15px]">
+							<span className="sc-sticker-note inline-flex items-center gap-2 !px-4 !py-2 text-[15px]">
 								<svg
 									width="18"
 									height="18"

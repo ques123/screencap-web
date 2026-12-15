@@ -1,0 +1,394 @@
+/* Plan page and expired pages (Mountain Cap mockups). Primitives live in screencap-sticker.css. */
+
+/* ---------- plan page ---------- */
+.sc-plan-sky {
+	position: relative;
+	flex: 1 1 auto;
+	margin: -1.25rem;
+	min-height: calc(100dvh - 140px);
+	background:
+		#c6e0f6 url("/screencap/peaks-sea-1600.webp") 50% 100% / auto 112% no-repeat;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 22px;
+	padding: 36px 16px 56px;
+}
+@media (min-width: 1024px) {
+	.sc-plan-sky {
+		margin: -2rem;
+		padding: 36px 24px 72px;
+	}
+}
+.sc-plan-pair {
+	display: flex;
+	gap: 26px;
+	align-items: stretch;
+	justify-content: center;
+	max-width: 100%;
+}
+@media (max-width: 960px) {
+	.sc-plan-sky {
+		justify-content: flex-start;
+		padding-top: 34px;
+		gap: 16px;
+	}
+	.sc-plan-pair {
+		flex-direction: column;
+		gap: 30px;
+		width: 100%;
+		align-items: center;
+	}
+}
+.sc-sticker.sc-plan-card {
+	width: 372px;
+	max-width: 100%;
+	padding: 26px 26px 24px;
+	display: flex;
+	flex-direction: column;
+}
+.sc-sticker.sc-plan-card--solo {
+	width: 460px;
+}
+@media (max-width: 640px) {
+	.sc-sticker.sc-plan-card,
+	.sc-sticker.sc-plan-card--solo {
+		width: 100%;
+		padding: 22px 20px 20px;
+	}
+}
+.sc-plan-card .sc-tag {
+	position: absolute;
+	top: -17px;
+	right: 22px;
+}
+.sc-plan-name {
+	font: 800 26px / 1 var(--sc-display);
+	letter-spacing: -0.035em;
+	color: var(--sc-navy);
+}
+.sc-plan-price {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	margin-top: 10px;
+}
+.sc-plan-price b {
+	font: 800 76px / 0.95 var(--sc-display);
+	letter-spacing: -0.05em;
+	color: var(--sc-navy);
+}
+.sc-plan-price span {
+	font: 700 18px var(--sc-display);
+	color: var(--sc-body);
+}
+@media (max-width: 640px) {
+	.sc-plan-price b {
+		font-size: 62px;
+	}
+}
+.sc-plan-sub {
+	color: var(--sc-muted);
+	font-size: 14px;
+	margin-top: 6px;
+}
+.sc-plan-motif {
+	margin: 16px 0 4px;
+}
+.sc-plan-list {
+	list-style: none;
+	margin: 14px 0 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 9px;
+}
+.sc-plan-list li {
+	position: relative;
+	padding-left: 26px;
+	font-size: 15px;
+	line-height: 1.35;
+	color: var(--sc-ink);
+}
+.sc-plan-list li::before {
+	content: "";
+	position: absolute;
+	left: 3px;
+	top: 0.38em;
+	width: 11px;
+	height: 11px;
+	border-radius: 50%;
+	background: var(--sc-rec);
+}
+.sc-plan-card--pro .sc-plan-list {
+	gap: 14px;
+	margin-top: 18px;
+}
+.sc-plan-card--pro .sc-plan-list li {
+	font: 700 18px / 1.25 var(--sc-display);
+	letter-spacing: -0.015em;
+}
+.sc-plan-card--pro .sc-plan-list li::before {
+	top: 0.3em;
+}
+.sc-plan-foot {
+	margin-top: auto;
+	padding-top: 18px;
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	flex-wrap: wrap;
+}
+.sc-plan-foot-note {
+	color: var(--sc-muted);
+	font-size: 13px;
+}
+.sc-plan-warn {
+	background: var(--sc-sun);
+	border: 2.5px solid var(--sc-navy);
+	border-radius: 12px;
+	padding: 8px 12px;
+	font-family: inherit;
+	font-size: 14px;
+	line-height: 1.3;
+	font-weight: 700;
+	color: var(--sc-navy);
+	width: 100%;
+}
+.sc-plan-alert {
+	background: #ffe8e3;
+	border: 2.5px solid var(--sc-rec);
+	border-radius: 12px;
+	padding: 9px 12px;
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 1.35;
+	color: #8a1c0a;
+	margin-top: 14px;
+}
+.sc-plan-alert--top {
+	margin-top: 10px;
+	margin-bottom: 0;
+}
+.sc-plan-line {
+	font-size: 13px;
+	color: #33506f;
+	background: rgba(255, 255, 255, 0.88);
+	border-radius: 999px;
+	padding: 5px 14px;
+	text-align: center;
+	max-width: 100%;
+}
+@media (max-width: 640px) {
+	.sc-plan-line {
+		border-radius: 18px;
+		text-align: left;
+		width: 100%;
+	}
+}
+
+/* ---------- account plan card ---------- */
+.sc-acct-plan {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	max-width: 600px;
+	padding: 14px 16px;
+	border-radius: 20px;
+	border-width: 2.5px;
+	box-shadow: 0 5px 0 var(--sc-navy);
+}
+.sc-acct-plan-ph {
+	width: 60px;
+	height: 60px;
+	border-radius: 16px;
+	flex: none;
+	background: url("/screencap/peaks-sea-800.webp") 50% 62% / 230% auto;
+	rotate: -4deg;
+	border: 2.5px solid var(--sc-navy);
+}
+.sc-acct-plan h3 {
+	font: 800 20px / 1.1 var(--sc-display);
+	letter-spacing: -0.03em;
+	color: var(--sc-navy);
+	margin: 0;
+}
+.sc-acct-plan p {
+	color: var(--sc-body);
+	font-size: 14px;
+	margin: 2px 0 0;
+}
+.sc-acct-plan .sc-btn {
+	margin-left: auto;
+}
+@media (max-width: 480px) {
+	.sc-acct-plan {
+		flex-wrap: wrap;
+	}
+	.sc-acct-plan .sc-btn {
+		margin-left: 76px;
+	}
+}
+
+/* ---------- expired pages ---------- */
+.sc-xp-scene {
+	position: relative;
+	min-height: 100dvh;
+	background:
+		#bfddf5 url("/screencap/peaks-sea-1600.webp") 50% 100% / cover no-repeat;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	padding: 24px 16px;
+}
+.sc-xp-logo {
+	display: block;
+	height: 56px;
+	width: auto;
+	margin-bottom: 28px;
+	rotate: 0deg;
+}
+.sc-xp-card {
+	width: 540px;
+	max-width: 100%;
+	padding: 30px 34px;
+	border-radius: 26px;
+	text-align: center;
+}
+.sc-xp-card--sm {
+	width: 440px;
+}
+.sc-xp-card .sc-tag {
+	position: absolute;
+	top: -18px;
+	left: 50%;
+	margin-left: -44px;
+	rotate: -3deg;
+	font-size: 16px;
+	padding: 2px 14px;
+}
+.sc-xp-title {
+	margin: 6px 0 0;
+	font: 800 44px / 0.98 var(--sc-display);
+	letter-spacing: -0.045em;
+	color: var(--sc-navy);
+}
+.sc-xp-card p {
+	color: var(--sc-body);
+	font-size: 16px;
+	line-height: 1.45;
+	margin: 12px 0 0;
+}
+.sc-xp-card p b {
+	color: var(--sc-navy);
+}
+.sc-xp-card .sc-xp-small {
+	font-family: inherit;
+	font-size: 14px;
+	line-height: 1.45;
+	font-weight: 700;
+	color: var(--sc-muted);
+	margin-top: 14px;
+}
+.sc-xp-cmp {
+	margin: 20px 0 22px;
+	text-align: left;
+	background: #f0f6fd;
+	border: 2px solid var(--sc-line);
+	border-radius: 18px;
+	padding: 16px 18px;
+	display: grid;
+	grid-template-columns: 34px 1fr;
+	gap: 8px 12px;
+	align-items: center;
+}
+.sc-xp-cmp-lab {
+	font: 800 15px var(--sc-display);
+	color: var(--sc-navy);
+}
+.sc-xp-cmp-dates {
+	display: flex;
+	justify-content: space-between;
+	font-size: 13px;
+	color: var(--sc-muted);
+	margin-top: 5px;
+}
+.sc-xp-cmp-dates b {
+	font-weight: 600;
+}
+.sc-xp-cmp-pro {
+	font: 800 14px var(--sc-display);
+	color: var(--sc-accent);
+	margin-top: 5px;
+}
+@media (max-width: 640px) {
+	.sc-xp-card,
+	.sc-xp-card--sm {
+		padding: 28px 20px 24px;
+	}
+	.sc-xp-title {
+		font-size: 36px;
+	}
+	.sc-xp-logo {
+		height: 44px;
+	}
+	.sc-xp-cmp {
+		padding: 14px;
+	}
+	.sc-xp-card .sc-btn--lg {
+		white-space: normal;
+	}
+}
+
+/* embed: must work at 480x270 */
+.sc-xp-scene--embed {
+	min-height: 100dvh;
+	height: 100dvh;
+	overflow: hidden;
+	background-position: 50% 90%;
+	padding: 8px 12px;
+}
+.sc-xp-scene--embed .sc-xp-logo {
+	height: 34px;
+	margin-bottom: 12px;
+}
+.sc-xp-card--embed {
+	width: 410px;
+	padding: 16px 18px;
+	margin-top: 4px;
+	border-radius: 20px;
+	border-width: 2.5px;
+	box-shadow:
+		0 6px 0 var(--sc-navy),
+		0 16px 30px rgba(11, 36, 64, 0.2);
+}
+.sc-xp-card--embed .sc-tag {
+	font-size: 12px;
+	top: -13px;
+	border-width: 2.5px;
+	margin-left: -32px;
+	padding: 0 10px;
+}
+.sc-xp-card--embed .sc-xp-title {
+	font-size: 25px;
+	margin-top: 2px;
+}
+.sc-xp-card--embed p {
+	font-size: 14px;
+	margin-top: 6px;
+}
+@media (max-width: 440px) {
+	.sc-xp-card--embed p {
+		font-size: 13px;
+	}
+	.sc-xp-card--embed .sc-xp-title {
+		font-size: 22px;
+	}
+}
+@media (max-height: 200px) {
+	.sc-xp-scene--embed .sc-xp-logo {
+		display: none;
+	}
+}

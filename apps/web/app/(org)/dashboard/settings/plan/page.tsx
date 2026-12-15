@@ -1,4 +1,7 @@
+import { db } from "@cap/database";
 import { getCurrentUser } from "@cap/database/auth/session";
+import { videos } from "@cap/database/schema";
+import { and, count, eq, lte } from "drizzle-orm";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getScreencapPlan } from "@/lib/screencap-plan";
@@ -10,6 +13,30 @@ import { PlanSettings } from "./PlanSettings";
 
 export const metadata: Metadata = { title: "Plan — Screencap" };
 export const dynamic = "force-dynamic";
+
+const SOON_DAYS = 3;
+
+/** Videos of this user whose expiry (createdAt + retentionDays) is at most 3 days away. */
+async function countExpiringSoon(userId: string, retentionDays: number) {
+	try {
+		const cutoff = new Date(
+			Date.now() + (SOON_DAYS - retentionDays) * 24 * 3600 * 1000,
+		);
+		const [row] = await db()
+			.select({ n: count() })
+			.from(videos)
+			.where(
+				and(
+					eq(videos.ownerId, userId as (typeof videos.$inferSelect)["ownerId"]),
+					lte(videos.createdAt, cutoff),
+				),
+			);
+		return Number(row?.n ?? 0);
+	} catch (error) {
+		console.error("[screencap-plan] expiring count failed", error);
+		return 0;
+	}
+}
 
 export default async function PlanPage() {
 	const user = await getCurrentUser();
@@ -24,8 +51,13 @@ export default async function PlanPage() {
 	}
 	const plan = await getScreencapPlan(user.id);
 	if (plan.reason === "not_launched") redirect("/dashboard/settings/account");
+	const isFree = plan.reason === "free" || plan.reason === "forced_free";
+	const expiringSoon = isFree
+		? await countExpiringSoon(String(user.id), plan.retentionDays)
+		: 0;
 	return (
 		<PlanSettings
+			expiringSoon={expiringSoon}
 			reason={plan.reason}
 			retentionDays={plan.retentionDays}
 			status={plan.subscription?.status ?? null}

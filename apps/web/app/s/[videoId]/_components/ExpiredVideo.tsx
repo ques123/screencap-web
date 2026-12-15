@@ -1,55 +1,150 @@
-import { Logo } from "@cap/ui";
 import { headers } from "next/headers";
 import type { ReactElement } from "react";
+import { PlanStrip, ProBar } from "@/components/screencap/PlanMarks";
+import "@/app/screencap-plan-pages.css";
 
 export const EXPIRED_VIDEO_TITLE = "Video expired";
+
+const DAY_MS = 24 * 3600 * 1000;
+const MONTHS = [
+	"January",
+	"February",
+	"March",
+	"April",
+	"May",
+	"June",
+	"July",
+	"August",
+	"September",
+	"October",
+	"November",
+	"December",
+];
+
+const dayNumber = (d: Date) => Math.floor(d.getTime() / DAY_MS);
+const longDate = (d: Date) => `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+const shortDate = (d: Date) =>
+	`${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]?.slice(0, 3)}`;
+
+/** "today", "yesterday" or "on 14 December" (UTC days). */
+export function describeExpiredWhen(expiredAt: Date, now = new Date()) {
+	const ago = dayNumber(now) - dayNumber(expiredAt);
+	if (ago <= 0) return "today";
+	if (ago === 1) return "yesterday";
+	return `on ${longDate(expiredAt)}`;
+}
+
+function Logo() {
+	return (
+		// biome-ignore lint/performance/noImgElement: decorative brand sticker, static svg
+		<img
+			src="/screencap/sticker-logo.svg"
+			alt="Screencap"
+			className="sc-xp-logo"
+		/>
+	);
+}
 
 export function ExpiredVideoView({
 	isOwner,
 	retentionDays,
 	compact = false,
+	title = null,
+	recordedAt = null,
+	expiredAt = null,
 }: {
 	isOwner: boolean;
 	retentionDays: number;
 	compact?: boolean;
+	title?: string | null;
+	recordedAt?: Date | null;
+	expiredAt?: Date | null;
 }) {
-	const text = isOwner
-		? `On the free plan, videos stay available for ${retentionDays} days.`
-		: "It is no longer available. Ask the person who shared it to send it again.";
+	const when = expiredAt ? describeExpiredWhen(expiredAt) : null;
 	if (compact) {
 		return (
-			<div className="flex flex-col gap-3 justify-center items-center px-6 min-h-screen text-center bg-black">
-				<Logo className="w-auto h-7" white />
-				<h1 className="text-lg font-semibold text-white">
-					This video has expired
-				</h1>
-				<p className="max-w-sm text-sm leading-relaxed text-white/60">{text}</p>
-				{isOwner && (
+			<div className="sc-xp-scene sc-xp-scene--embed">
+				<Logo />
+				<div className="sc-sticker sc-xp-card sc-xp-card--embed">
+					<span className="sc-tag">Expired</span>
+					<h1 className="sc-xp-title">This video has expired</h1>
+					{isOwner ? (
+						<p>
+							On the free plan, videos are available for {retentionDays} days.{" "}
+							<a
+								href="/dashboard/settings/plan"
+								target="_blank"
+								rel="noreferrer"
+								style={{
+									color: "var(--sc-accent)",
+									fontWeight: 700,
+									textDecoration: "underline",
+								}}
+							>
+								Upgrade to Pro
+							</a>
+						</p>
+					) : (
+						<p>Ask the person who shared it to send a new link.</p>
+					)}
+				</div>
+			</div>
+		);
+	}
+	if (isOwner) {
+		return (
+			<div className="sc-xp-scene">
+				<Logo />
+				<div className="sc-sticker sc-xp-card">
+					<span className="sc-tag">Expired</span>
+					<h1 className="sc-xp-title">This video has expired</h1>
+					<p>
+						<b>{title || "Your video"}</b>
+						{when ? ` expired ${when}. ` : " has expired. "}
+						On the free plan, videos are available for {retentionDays} days.
+					</p>
+					<div className="sc-xp-cmp">
+						<span className="sc-xp-cmp-lab">Free</span>
+						<div>
+							<PlanStrip days={retentionDays} big />
+							{recordedAt && expiredAt && (
+								<div className="sc-xp-cmp-dates">
+									<b>Recorded {shortDate(recordedAt)}</b>
+									<b>Expired {shortDate(expiredAt)}</b>
+								</div>
+							)}
+						</div>
+						<span className="sc-xp-cmp-lab">Pro</span>
+						<div>
+							<ProBar />
+							<div className="sc-xp-cmp-pro">On Pro, videos do not expire.</div>
+						</div>
+					</div>
 					<a
 						href="/dashboard/settings/plan"
-						target="_blank"
-						rel="noreferrer"
-						className="mt-2 rounded-full border border-gray-5 bg-gray-3 px-5 py-2 text-sm font-medium text-gray-12 transition-colors hover:bg-gray-6"
+						className="sc-btn sc-btn--dark sc-btn--lg"
 					>
-						Upgrade to Pro
+						<span className="sc-rd" />
+						Upgrade to Pro, $5 a month
 					</a>
-				)}
+				</div>
 			</div>
 		);
 	}
 	return (
-		<div className="flex flex-col justify-center items-center p-4 min-h-screen text-center">
-			<Logo className="size-32" />
-			<h1 className="mb-2 text-2xl font-semibold">This video has expired</h1>
-			<div className="max-w-md text-gray-400">{text}</div>
-			{isOwner && (
-				<a
-					href="/dashboard/settings/plan"
-					className="mt-5 rounded-full bg-black px-6 py-3 text-sm font-semibold text-white"
-				>
-					Upgrade to Pro
-				</a>
-			)}
+		<div className="sc-xp-scene">
+			<Logo />
+			<div className="sc-sticker sc-xp-card sc-xp-card--sm">
+				<span className="sc-tag">Expired</span>
+				<h1 className="sc-xp-title">This video has expired</h1>
+				<p>
+					It is no longer available. Ask the person who shared it to send you a
+					new link.
+				</p>
+				{expiredAt && (
+					<div className="sc-xp-small">Expired on {longDate(expiredAt)}.</div>
+				)}
+			</div>
 		</div>
 	);
 }
@@ -83,9 +178,21 @@ export async function renderExpiredVideoIfArchived(
 			viewerUserId: user?.id ?? null,
 			headers: requestHeaders,
 		});
+		// Expiry day: the recording date plus the retention, but never later than the archive time.
+		const expiredAt = archived.recordedAt
+			? new Date(
+					Math.min(
+						archived.recordedAt.getTime() + settings.freeRetentionDays * DAY_MS,
+						archived.archivedAt.getTime(),
+					),
+				)
+			: archived.archivedAt;
 		return (
 			<ExpiredVideoView
 				key={videoId}
+				title={archived.title}
+				recordedAt={archived.recordedAt}
+				expiredAt={expiredAt}
 				isOwner={Boolean(user && String(user.id) === archived.ownerId)}
 				retentionDays={settings.freeRetentionDays}
 				compact={opts?.compact}

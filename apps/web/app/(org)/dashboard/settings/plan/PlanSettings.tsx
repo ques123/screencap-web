@@ -1,7 +1,8 @@
 "use client";
 
-import { Button, Card, CardDescription, CardTitle } from "@cap/ui";
 import { useState } from "react";
+import { PlanStrip, ProBar } from "@/components/screencap/PlanMarks";
+import "@/app/screencap-plan-pages.css";
 
 type Props = {
 	reason: string;
@@ -10,13 +11,15 @@ type Props = {
 	periodEnd: string | null;
 	cancelAtPeriodEnd: boolean;
 	canPay: boolean;
+	/** Number of this user's videos that expire within the next 3 days. */
+	expiringSoon: number;
 };
 
 function formatDate(iso: string | null) {
 	if (!iso) return null;
 	return new Date(iso).toLocaleDateString("en-GB", {
 		day: "numeric",
-		month: "long",
+		month: "short",
 		year: "numeric",
 		timeZone: "UTC",
 	});
@@ -29,6 +32,7 @@ export function PlanSettings({
 	periodEnd,
 	cancelAtPeriodEnd,
 	canPay,
+	expiringSoon,
 }: Props) {
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -55,64 +59,170 @@ export function PlanSettings({
 	}
 
 	const date = formatDate(periodEnd);
-	let title = "You're on Pro";
-	let body: string | null = null;
-	let isPro = true;
-	if (reason === "early_member")
-		body = "You joined before the paid plan started, so Pro is free for you.";
-	else if (reason === "subscribed") {
-		if (status === "past_due")
-			body = "Your last payment failed. Update your card to stay on Pro.";
-		else if (cancelAtPeriodEnd && date)
-			body = `Ends on ${date}. After that your account moves to the free plan.`;
-		else body = date ? `$5 a month. Renews on ${date}.` : "$5 a month.";
-	} else if (reason === "free" || reason === "forced_free") {
-		isPro = false;
-		title = "You're on the free plan";
-		body = `Videos stay available for ${retentionDays} days after you record them, then they expire.`;
+	const isFree = reason === "free" || reason === "forced_free";
+	const errorLine = error && (
+		<p role="alert" className="sc-plan-alert">
+			{error}
+		</p>
+	);
+
+	if (isFree) {
+		return (
+			<div className="sc-plan-sky">
+				<div className="sc-plan-pair">
+					<section className="sc-sticker sc-plan-card">
+						<span className="sc-tag sc-tag--tilt">Your plan</span>
+						<h2 className="sc-plan-name">Free</h2>
+						<div className="sc-plan-price">
+							<b>$0</b>
+						</div>
+						<p className="sc-plan-sub">No card needed</p>
+						<div className="sc-plan-motif">
+							<PlanStrip days={retentionDays} />
+						</div>
+						<ul className="sc-plan-list">
+							<li>No limit on recording length, up to 4K</li>
+							<li>No watermark</li>
+							<li>Share links with view counts and comments</li>
+							<li>
+								Each video is available for {retentionDays} days, then it
+								expires
+							</li>
+						</ul>
+						{expiringSoon > 0 && (
+							<div className="sc-plan-foot">
+								<div className="sc-plan-warn">
+									{expiringSoon === 1
+										? "1 video expires in the next 3 days."
+										: `${expiringSoon} videos expire in the next 3 days.`}
+								</div>
+							</div>
+						)}
+					</section>
+					<section className="sc-sticker sc-plan-card sc-plan-card--pro">
+						<h2 className="sc-plan-name">Pro</h2>
+						<div className="sc-plan-price">
+							<b>$5</b>
+							<span>a month</span>
+						</div>
+						<p className="sc-plan-sub">Billed monthly on Stripe</p>
+						<div className="sc-plan-motif">
+							<ProBar />
+						</div>
+						<ul className="sc-plan-list">
+							<li>Everything in Free</li>
+							<li>Videos do not expire</li>
+						</ul>
+						<div className="sc-plan-foot">
+							<button
+								type="button"
+								className="sc-btn sc-btn--dark sc-btn--lg"
+								disabled={busy || !canPay}
+								onClick={() => go("/api/screencap/billing/checkout")}
+							>
+								<span className="sc-rd" />
+								Upgrade to Pro
+							</button>
+							<span className="sc-plan-foot-note">
+								$5 a month. Cancel any time.
+							</span>
+						</div>
+					</section>
+				</div>
+				{errorLine}
+				<p className="sc-plan-line">
+					Accounts created before the paid plan started have Pro at no charge.
+				</p>
+			</div>
+		);
 	}
 
+	// Pro states: one centred card.
+	const pastDue = reason === "subscribed" && status === "past_due";
+	const cancelling =
+		reason === "subscribed" && !pastDue && cancelAtPeriodEnd && !!date;
+	const free = reason !== "subscribed";
+	let sub: string;
+	if (free)
+		sub =
+			reason === "early_member"
+				? "Early member. You joined before the paid plan started, so Pro is free for you."
+				: "Pro is included with your account.";
+	else if (cancelling)
+		sub = `Pro ends on ${date}. After that you are on the free plan, where videos are available for ${retentionDays} days.`;
+	else sub = date ? `Renews on ${date}` : "";
+
 	return (
-		<div className="flex flex-col gap-6">
-			<Card className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-				<div className="space-y-1">
-					<CardTitle>{title}</CardTitle>
-					{body && <CardDescription>{body}</CardDescription>}
-				</div>
-				{reason === "subscribed" && (
-					<Button
-						type="button"
-						size="sm"
-						variant="gray"
-						spinner={busy}
-						disabled={busy}
-						onClick={() => go("/api/screencap/billing/portal")}
-					>
-						Manage billing
-					</Button>
+		<div className="sc-plan-sky">
+			<section className="sc-sticker sc-plan-card sc-plan-card--solo sc-plan-card--pro">
+				<span className="sc-tag sc-tag--tilt">Your plan</span>
+				<h2 className="sc-plan-name">Pro</h2>
+				{pastDue && (
+					<p className="sc-plan-alert sc-plan-alert--top">
+						We could not take your last payment. Update your card to stay on
+						Pro.
+					</p>
 				)}
-			</Card>
-			{!isPro && (
-				<Card className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-					<div className="space-y-1">
-						<CardTitle>Pro, $5 a month</CardTitle>
-						<CardDescription>
-							Your videos do not expire. Cancel any time.
-						</CardDescription>
+				<div className="sc-plan-price">
+					<b>{free ? "$0" : "$5"}</b>
+					{!free && <span>a month</span>}
+				</div>
+				{sub && <p className="sc-plan-sub">{sub}</p>}
+				<div className="sc-plan-motif">
+					<ProBar />
+				</div>
+				<ul className="sc-plan-list">
+					<li>Everything in Free</li>
+					<li>Videos do not expire</li>
+				</ul>
+				{reason === "subscribed" && (
+					<div className="sc-plan-foot">
+						{pastDue ? (
+							<>
+								<button
+									type="button"
+									className="sc-btn sc-btn--dark sc-btn--lg"
+									disabled={busy}
+									onClick={() => go("/api/screencap/billing/portal")}
+								>
+									<span className="sc-rd" />
+									Update your card
+								</button>
+								<span className="sc-plan-foot-note">Opens Stripe.</span>
+							</>
+						) : cancelling ? (
+							<>
+								<button
+									type="button"
+									className="sc-btn sc-btn--dark sc-btn--lg"
+									disabled={busy}
+									onClick={() => go("/api/screencap/billing/portal")}
+								>
+									<span className="sc-rd" />
+									Keep Pro
+								</button>
+								<span className="sc-plan-foot-note">
+									$5 a month. Cancel any time.
+								</span>
+							</>
+						) : (
+							<>
+								<button
+									type="button"
+									className="sc-btn sc-btn--lg"
+									disabled={busy}
+									onClick={() => go("/api/screencap/billing/portal")}
+								>
+									<span className="sc-rd" />
+									Manage billing
+								</button>
+								<span className="sc-plan-foot-note">Cancel any time.</span>
+							</>
+						)}
 					</div>
-					<Button
-						type="button"
-						size="sm"
-						variant="dark"
-						spinner={busy}
-						disabled={busy || !canPay}
-						onClick={() => go("/api/screencap/billing/checkout")}
-					>
-						Upgrade to Pro
-					</Button>
-				</Card>
-			)}
-			{error && <p className="text-sm text-red-11">{error}</p>}
+				)}
+				{errorLine}
+			</section>
 		</div>
 	);
 }

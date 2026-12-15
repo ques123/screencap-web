@@ -4,6 +4,8 @@
 @import "@radix-ui/colors/gray-alpha.css";
 @import "@radix-ui/colors/gray-dark.css";
 @import "@radix-ui/colors/blue.css";
+@import "./screencap-sticker.css";
+@import "./screencap-shell.css";
 
 @tailwind base;
 @tailwind components;
@@ -1241,7 +1243,7 @@ footer a {
 	border-radius: 22px;
 	box-shadow: 0 10px 40px rgba(11, 36, 64, 0.07);
 }
-.sc-sticker {
+.sc-sticker-note {
 	display: inline-block;
 	background: #fff;
 	color: #0b2440;

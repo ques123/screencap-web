@@ -1,0 +1,170 @@
+/*
+ * Screencap "Mountain Cap" sticker primitives, shared by the plan page, the expired pages,
+ * the library and the dashboard shell. Ported from the approved mockups (gen.py).
+ * Legacy rules in globals.css (onboarding and the tools pages) use .sc-btn together with
+ * .sc-btn-dark / -light / -accent / -sm; the new button rules skip those so they keep their look.
+ */
+:root {
+	--sc-navy: #0b2440;
+	--sc-ink: #0f2a4a;
+	--sc-body: #1b3a5c;
+	--sc-muted: #4f6b88;
+	--sc-accent: #1e66b8;
+	--sc-sky: #bfddf5;
+	--sc-bg: #eaf3fc;
+	--sc-line: #d3e3f3;
+	--sc-strip: #cfe3f6;
+	--sc-rec: #ff4a2e;
+	--sc-sun: #ffd84d;
+	--sc-display:
+		"Bricolage Grotesque", ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+/* heading font */
+.sc-display {
+	font-family: var(--sc-display);
+	font-weight: 800;
+	letter-spacing: -0.035em;
+	color: var(--sc-navy);
+}
+
+/* sticker buttons */
+.sc-btn:not(.sc-btn-dark, .sc-btn-light, .sc-btn-accent, .sc-btn-sm) {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	padding: 8px 14px;
+	border-radius: 12px;
+	font: 700 14px / 1.1 var(--sc-display);
+	letter-spacing: -0.005em;
+	text-decoration: none;
+	border: 2.5px solid var(--sc-navy);
+	box-shadow: 0 3px 0 var(--sc-navy);
+	background: #fff;
+	color: var(--sc-navy);
+	white-space: nowrap;
+	cursor: pointer;
+	transform: none;
+	transition: none;
+}
+.sc-btn:not(.sc-btn-dark, .sc-btn-light, .sc-btn-accent, .sc-btn-sm):hover,
+.sc-btn:not(.sc-btn-dark, .sc-btn-light, .sc-btn-accent, .sc-btn-sm):active {
+	transform: none;
+	box-shadow: 0 3px 0 var(--sc-navy);
+}
+.sc-btn:not(
+		.sc-btn-dark,
+		.sc-btn-light,
+		.sc-btn-accent,
+		.sc-btn-sm
+	):focus-visible {
+	outline: 3px solid var(--sc-accent);
+	outline-offset: 3px;
+}
+.sc-btn:not(.sc-btn-dark, .sc-btn-light, .sc-btn-accent, .sc-btn-sm):disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+.sc-btn.sc-btn--dark:not(.sc-btn-dark),
+.sc-btn.sc-btn--dark:not(.sc-btn-dark):hover,
+.sc-btn.sc-btn--dark:not(.sc-btn-dark):active {
+	background: var(--sc-navy);
+	color: #fff;
+	box-shadow: 0 3px 0 #05121f;
+}
+.sc-btn.sc-btn--blue:not(.sc-btn-accent) {
+	background: var(--sc-accent);
+	color: #fff;
+}
+.sc-btn.sc-btn--lg:not(.sc-btn-sm),
+.sc-btn.sc-btn--lg:not(.sc-btn-sm):hover,
+.sc-btn.sc-btn--lg:not(.sc-btn-sm):active {
+	padding: 14px 22px;
+	font-size: 17px;
+	border-radius: 16px;
+	border-width: 3px;
+	box-shadow: 0 5px 0 var(--sc-navy);
+}
+.sc-btn.sc-btn--lg.sc-btn--dark:not(.sc-btn-sm),
+.sc-btn.sc-btn--lg.sc-btn--dark:not(.sc-btn-sm):hover,
+.sc-btn.sc-btn--lg.sc-btn--dark:not(.sc-btn-sm):active {
+	box-shadow: 0 5px 0 #05121f;
+}
+/* red record dot inside a button */
+.sc-btn .sc-rd {
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	background: var(--sc-rec);
+	flex: none;
+}
+
+/* yellow sticker tag */
+.sc-tag {
+	display: inline-block;
+	background: var(--sc-sun);
+	border: 3px solid var(--sc-navy);
+	border-radius: 11px;
+	padding: 2px 12px;
+	font: 800 15px / 1.3 var(--sc-display);
+	color: var(--sc-navy);
+	box-shadow: 0 3px 0 var(--sc-navy);
+}
+.sc-tag--tilt {
+	rotate: 3deg;
+}
+
+/* 14-day strip: 13 soft blocks and a red record dot. Children are <i> elements. */
+.sc-strip {
+	display: flex;
+	gap: 4px;
+}
+.sc-strip > i {
+	flex: 1;
+	height: 18px;
+	border-radius: 6px;
+	background: var(--sc-strip);
+	border: 2px solid var(--sc-navy);
+}
+.sc-strip > i:last-child {
+	background: var(--sc-rec);
+}
+.sc-strip--big > i {
+	height: 24px;
+	border-radius: 7px;
+}
+@media (max-width: 640px) {
+	.sc-strip {
+		gap: 3px;
+	}
+	.sc-strip > i,
+	.sc-strip--big > i {
+		height: 18px;
+		border-radius: 5px;
+		border-width: 1.5px;
+	}
+}
+
+/* Pro "no end" bar: put the inline svg (viewBox 0 0 300 24, preserveAspectRatio none) inside */
+.sc-probar svg {
+	display: block;
+	width: 100%;
+	height: 24px;
+}
+
+/* white sticker card */
+.sc-sticker {
+	position: relative;
+	display: block;
+	background: #fff;
+	color: var(--sc-ink);
+	border: 3px solid var(--sc-navy);
+	border-radius: 24px;
+	box-shadow:
+		0 8px 0 var(--sc-navy),
+		0 22px 44px rgba(11, 36, 64, 0.16);
+	padding: 0;
+	font-weight: 400;
+	line-height: 1.45;
+}
