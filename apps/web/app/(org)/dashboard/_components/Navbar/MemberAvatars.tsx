@@ -39,7 +39,7 @@ export function MemberAvatars() {
 	].slice(0, emptySlots);
 
 	return (
-		<div className="flex items-center mt-2.5 px-2.5">
+		<div className="flex items-center mt-1.5 px-2.5">
 			{visibleMembers.map((member, i) => (
 				<Tooltip
 					key={member.id}
@@ -51,15 +51,15 @@ export function MemberAvatars() {
 						<SignedImageUrl
 							image={member.user.image}
 							name={member.user.name ?? member.user.email}
-							className="size-6 ring-2 ring-gray-3 rounded-full"
-							letterClass="text-[10px]"
+							className="size-5 ring-2 ring-gray-3 rounded-full"
+							letterClass="text-[9px]"
 						/>
 					</div>
 				</Tooltip>
 			))}
 
 			{extraCount > 0 && (
-				<div className="-ml-1.5 flex items-center justify-center size-6 rounded-full bg-gray-4 ring-2 ring-gray-3">
+				<div className="-ml-1.5 flex items-center justify-center size-5 rounded-full bg-gray-4 ring-2 ring-gray-3">
 					<span className="text-[9px] font-medium text-gray-11">
 						+{extraCount}
 					</span>
@@ -77,9 +77,9 @@ export function MemberAvatars() {
 						<button
 							type="button"
 							onClick={() => setInviteDialogOpen(true)}
-							className="-ml-1.5 flex items-center justify-center size-6 rounded-full border border-dashed border-gray-8 bg-gray-3 hover:bg-gray-4 hover:border-gray-9 transition-colors"
+							className="-ml-1.5 flex items-center justify-center size-5 rounded-full border border-dashed border-gray-8 bg-gray-3 hover:bg-gray-4 hover:border-gray-9 transition-colors"
 						>
-							<Plus className="size-3 text-gray-10" />
+							<Plus className="size-2.5 text-gray-10" />
 						</button>
 					</Tooltip>
 				))}

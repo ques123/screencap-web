@@ -1,4 +1,4 @@
-import { Button, Popover, PopoverContent, PopoverTrigger } from "@cap/ui";
+import { Popover, PopoverContent, PopoverTrigger } from "@cap/ui";
 import { faCheck, faCircleInfo } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import clsx from "clsx";
@@ -71,39 +71,30 @@ export const UsageButton = memo(
 				return (
 					<Tooltip position="right" content="Pro. Unlimited shareable links.">
 						<Link
-							className="flex justify-center mx-auto w-full"
+							className="block mx-auto w-fit rounded-xl outline-none focus-visible:outline-[3px] focus-visible:outline-[var(--sc-accent)]"
 							href="/dashboard/settings/workspace"
+							aria-label="Pro. Unlimited shareable links."
 						>
-							<Button
-								size="lg"
-								className="overflow-hidden p-0 w-10 h-10 rounded-full truncate min-w-[unset] max-w-10"
-								variant="blue"
-							>
-								<FontAwesomeIcon className="text-white size-4" icon={faCheck} />
-							</Button>
+							<span className="sc-pbox-dot">
+								<FontAwesomeIcon className="size-4" icon={faCheck} />
+							</span>
 						</Link>
 					</Tooltip>
 				);
 			}
 
 			return (
-				<div className="p-3 w-full rounded-xl bg-gray-3">
+				<div className="sc-pbox sc-pbox--plain">
 					<div className="flex justify-between items-center">
-						<span className="text-xs font-medium text-gray-11">
-							Shareable links
-						</span>
-						<span className="text-xs font-semibold text-gray-12">
-							Unlimited
-						</span>
+						<span className="sc-pbox-label">Shareable links</span>
+						<span className="sc-pbox-val">Unlimited</span>
 					</div>
-					<Link className="block mt-3" href="/dashboard/settings/workspace">
-						<Button size="sm" variant="blue" className="w-full">
-							<FontAwesomeIcon
-								className="mr-1 text-white size-4"
-								icon={faCheck}
-							/>
-							<p className="text-white">Pro</p>
-						</Button>
+					<Link
+						className="mt-2.5 w-full sc-btn sc-btn--blue"
+						href="/dashboard/settings/workspace"
+					>
+						<FontAwesomeIcon className="size-3.5" icon={faCheck} />
+						Pro
 					</Link>
 				</div>
 			);
@@ -124,45 +115,50 @@ export const UsageButton = memo(
 							: "Upgrade to Pro"
 					}
 				>
-					<Button
-						variant="blue"
+					<button
+						type="button"
 						onClick={openUpgrade}
 						aria-label="Upgrade to Pro"
-						className="p-0 mx-auto w-10 h-10 rounded-full min-w-[unset] max-w-10"
+						className="block mx-auto rounded-xl outline-none focus-visible:outline-[3px] focus-visible:outline-[var(--sc-accent)]"
 					>
-						<Sparkles className="text-white size-4" />
-					</Button>
+						<span className="sc-pbox-dot">
+							<Sparkles className="size-4" aria-hidden />
+						</span>
+					</button>
 				</Tooltip>
 			);
 		}
 
 		if (!shareableLinkUsage) {
 			return (
-				<Button variant="blue" onClick={openUpgrade} className="w-full">
+				<button
+					type="button"
+					onClick={openUpgrade}
+					className="w-full sc-btn sc-btn--blue"
+				>
 					Upgrade to Pro
-				</Button>
+				</button>
 			);
 		}
 
 		return (
-			<div className="p-3 w-full rounded-xl bg-gray-3">
+			<div className="sc-pbox sc-pbox--plain">
 				<ShareableLinksMeter
 					used={shareableLinkUsage.used}
 					limit={shareableLinkUsage.limit}
 					onShowBenefits={openUpgrade}
 				/>
-				<Button
-					variant="blue"
-					size="sm"
-					onClick={openUpgrade}
-					className="mt-3 w-full"
-				>
-					Upgrade to Pro
-				</Button>
 				<button
 					type="button"
 					onClick={openUpgrade}
-					className="mt-2 w-full text-[11px] text-center text-gray-10 transition-colors hover:text-gray-12"
+					className="mt-2.5 w-full sc-btn sc-btn--blue"
+				>
+					Upgrade to Pro
+				</button>
+				<button
+					type="button"
+					onClick={openUpgrade}
+					className="mt-2 w-full text-[11px] text-center sc-pbox-label"
 				>
 					What&apos;s included in Pro?
 				</button>

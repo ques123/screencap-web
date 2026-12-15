@@ -126,6 +126,8 @@ export const CapCardContent: React.FC<CapContentProps> = ({
 		}
 	};
 
+	const canEditTitle = !sharedCapCard && userId === cap.ownerId;
+
 	const handleDateKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
 		if (e.key === "Enter") {
 			e.preventDefault();
@@ -149,21 +151,17 @@ export const CapCardContent: React.FC<CapContentProps> = ({
 						aria-label="Recording title"
 						className="sc-cap-title block resize-none bg-transparent w-full border-0 outline-0 p-0 m-0 h-[1.2rem] overflow-hidden"
 					/>
-				) : (
-					<p
-						className={clsx(
-							"sc-cap-title",
-							!sharedCapCard && userId === cap.ownerId && "cursor-text",
-						)}
+				) : canEditTitle ? (
+					<button
+						type="button"
+						className="sc-cap-title block w-full p-0 text-left bg-transparent border-0 cursor-text"
 						title={title}
-						onClick={() => {
-							if (!sharedCapCard) {
-								if (userId === cap.ownerId) {
-									setIsEditing(true);
-								}
-							}
-						}}
+						onClick={() => setIsEditing(true)}
 					>
+						{title}
+					</button>
+				) : (
+					<p className="sc-cap-title" title={title}>
 						{title}
 					</p>
 				)}
@@ -185,15 +183,16 @@ export const CapCardContent: React.FC<CapContentProps> = ({
 					</div>
 				) : (
 					<Tooltip content={`Recording created at ${effectiveDate}`}>
-						<p
-							className="sc-cap-date truncate cursor-pointer flex items-center h-full"
+						<button
+							type="button"
+							className="sc-cap-date truncate cursor-pointer flex items-center w-full h-full p-0 text-left bg-transparent border-0"
 							onClick={handleDateClick}
 							suppressHydrationWarning
 						>
 							{showFullDate
 								? moment(effectiveDate).format("YYYY-MM-DD HH:mm:ss")
 								: `Recorded ${formatShortDay(effectiveDate)}`}
-						</p>
+						</button>
 					</Tooltip>
 				)}
 			</div>

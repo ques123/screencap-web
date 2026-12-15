@@ -350,7 +350,7 @@ const AdminNavItems = ({ toggleMobileNav }: Props) => {
 						<div
 							ref={contentRef}
 							className={clsx(
-								"pt-3",
+								"pt-2",
 								sidebarCollapsed ? "flex flex-col items-center" : "",
 							)}
 						>

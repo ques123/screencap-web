@@ -128,7 +128,7 @@ const SpacesList = ({ toggleMobileNav }: { toggleMobileNav?: () => void }) => {
 		params.spaceId === spaceId;
 
 	return (
-		<div className="flex flex-col mt-1">
+		<div className="flex flex-col">
 			<div
 				className={clsx(
 					sidebarCollapsed

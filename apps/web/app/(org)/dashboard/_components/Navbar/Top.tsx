@@ -107,7 +107,7 @@ const Top = () => {
 	return (
 		<div
 			className={clsx(
-				"flex fixed z-40 justify-between items-center h-[52px] pr-3 pl-4 w-full md:relative mt-[56px] lg:mt-0 lg:h-14 lg:pl-0 lg:pr-5",
+				"flex fixed z-40 justify-between items-center h-14 pr-3 pl-[62px] w-full gap-2 lg:relative lg:pl-0 lg:pr-5",
 				"top-0 bg-transparent",
 			)}
 		>
@@ -130,9 +130,9 @@ const Top = () => {
 			<div className="hidden flex-1 justify-start px-6 min-w-0 lg:flex lg:pl-[24px]">
 				<DashboardSearch />
 			</div>
-			<div className="flex gap-4 justify-end items-center shrink-0">
+			<div className="flex gap-2 justify-end items-center min-w-0 sm:gap-4 shrink-0">
 				{buildEnv.NEXT_PUBLIC_IS_CAP && <ReferButton />}
-				<div className="hidden relative lg:flex">
+				<div className="relative flex">
 					<button
 						type="button"
 						data-state={toggleNotifications ? "open" : "closed"}
@@ -164,6 +164,7 @@ const Top = () => {
 							<Notifications
 								ref={notificationsRef}
 								onClose={() => setToggleNotifications(false)}
+								className="max-sm:!fixed max-sm:!inset-x-2 max-sm:!top-14 max-sm:!w-auto max-sm:!h-[min(450px,70dvh)] z-50"
 							/>
 						)}
 					</AnimatePresence>
@@ -278,11 +279,13 @@ const User = () => {
 								letterClass="text-xs lg:text-md"
 								className="flex-shrink-0 size-[24px] text-gray-12"
 							/>
-							<span className="ml-2 truncate">{user.name ?? "User"}</span>
+							<span className="ml-2 truncate max-w-[110px] sm:max-w-none">
+								{user.name ?? "User"}
+							</span>
 						</div>
 						<MoreVertical
 							data-state={menuOpen ? "open" : "closed"}
-							className="w-4 h-4 opacity-60 transition-opacity group-hover:opacity-100"
+							className="hidden w-4 h-4 opacity-60 transition-opacity sm:block group-hover:opacity-100"
 						/>
 					</button>
 				</PopoverTrigger>

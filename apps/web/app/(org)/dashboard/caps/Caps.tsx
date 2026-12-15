@@ -290,13 +290,17 @@ export const Caps = ({
 				>
 					New Folder
 				</Button>
-				<UploadCapButton size="sm" variant="white" className={ACTION_BTN} />
+				<UploadCapButton
+					size="sm"
+					variant="white"
+					className={`${ACTION_BTN} max-sm:!hidden`}
+				/>
 				<WebRecorderDialog />
 				<ChromeRecorderButton className={ACTION_BTN} />
 				<DesktopAppButton
 					hasMacApp={hasMacApp}
 					hasWindowsApp={hasWindowsApp}
-					className={ACTION_BTN}
+					className={`${ACTION_BTN} max-sm:!hidden`}
 				/>
 			</div>
 			{showExpiryNotice && expiryNotice && (
