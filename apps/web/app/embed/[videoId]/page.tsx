@@ -27,6 +27,11 @@ import { Effect, Option } from "effect";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import {
+	EXPIRED_VIDEO_TITLE,
+	isArchivedVideoId,
+	renderExpiredVideoIfArchived,
+} from "@/app/s/[videoId]/_components/ExpiredVideo";
 import { isE2eeFlag } from "@/app/s/[videoId]/_components/e2ee/key-acquisition";
 import { resolveDefaultPlaybackSpeed } from "@/lib/playback-speed";
 import * as EffectRuntime from "@/lib/server";
@@ -46,19 +51,30 @@ export async function generateMetadata(
 	const videoId = params.videoId as Video.VideoId;
 
 	return Effect.flatMap(Videos, (v) => v.getByIdForViewing(videoId)).pipe(
-		Effect.map(
+		Effect.flatMap(
 			Option.match({
-				onNone: () => notFound(),
-				onSome: ([video]) => ({
-					...buildShareVideoMetadata({
-						videoId,
-						name: video.name,
-						sourceType: video.source.type,
-						webUrl: buildEnv.NEXT_PUBLIC_WEB_URL,
-						e2ee: video.e2ee,
+				onNone: (): Effect.Effect<Metadata> =>
+					Effect.promise(() => isArchivedVideoId(videoId)).pipe(
+						Effect.flatMap((archived) =>
+							archived
+								? Effect.succeed({
+										title: EXPIRED_VIDEO_TITLE,
+										robots: "noindex, nofollow",
+									} satisfies Metadata)
+								: Effect.sync(() => notFound()),
+						),
+					),
+				onSome: ([video]): Effect.Effect<Metadata> =>
+					Effect.succeed({
+						...buildShareVideoMetadata({
+							videoId,
+							name: video.name,
+							sourceType: video.source.type,
+							webUrl: buildEnv.NEXT_PUBLIC_WEB_URL,
+							e2ee: video.e2ee,
+						}),
+						robots: "index, follow",
 					}),
-					robots: "index, follow",
-				}),
 			}),
 		),
 		Effect.catchTags({
@@ -91,7 +107,19 @@ const renderEmbedPolicyDenied = () =>
 		</div>,
 	);
 
-const renderNoSuchElement = () => Effect.sync(() => notFound());
+const renderNoSuchElement = (videoId: string) =>
+	Effect.promise(() =>
+		renderExpiredVideoIfArchived(videoId, { compact: true }),
+	).pipe(
+		Effect.flatMap((expired) =>
+			expired ? Effect.succeed(expired) : Effect.sync(() => notFound()),
+		),
+	);
+
+const getEmbedCatchers = (videoId: string) => ({
+	PolicyDenied: renderEmbedPolicyDenied,
+	NoSuchElementException: () => renderNoSuchElement(videoId),
+});
 
 export default async function EmbedVideoPage(
 	props: PageProps<"/embed/[videoId]">,
@@ -196,10 +224,7 @@ export default async function EmbedVideoPage(
 				)}
 			</div>
 		)),
-		Effect.catchTags({
-			PolicyDenied: renderEmbedPolicyDenied,
-			NoSuchElementException: renderNoSuchElement,
-		}),
+		Effect.catchTags(getEmbedCatchers(videoId)),
 		provideOptionalAuth,
 		EffectRuntime.runPromise,
 	);

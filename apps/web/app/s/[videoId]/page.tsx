@@ -79,6 +79,11 @@ import {
 } from "@/lib/video-edits";
 import { optionFromTOrFirst } from "@/utils/effect";
 import { isAiGenerationEnabled } from "@/utils/flags";
+import {
+	EXPIRED_VIDEO_TITLE,
+	isArchivedVideoId,
+	renderExpiredVideoIfArchived,
+} from "./_components/ExpiredVideo";
 import { isE2eeFlag } from "./_components/e2ee/key-acquisition";
 import { FinishSetupDialog } from "./_components/FinishSetupDialogLazy";
 import { LinkCopiedBanner } from "./_components/LinkCopiedBanner";
@@ -242,10 +247,14 @@ const renderPolicyDenied = (videoId: Video.VideoId, reason?: string) =>
 		<PolicyDeniedView key={videoId} videoId={videoId} reason={reason} />,
 	);
 
-const renderNoSuchElement = (awaitRecording: boolean) =>
+const renderNoSuchElement = (videoId: string, awaitRecording: boolean) =>
 	awaitRecording
 		? Effect.succeed(<PendingRecordingShare />)
-		: Effect.sync(() => notFound());
+		: Effect.promise(() => renderExpiredVideoIfArchived(videoId)).pipe(
+				Effect.flatMap((expired) =>
+					expired ? Effect.succeed(expired) : Effect.sync(() => notFound()),
+				),
+			);
 
 const getShareVideoPageCatchers = (
 	videoId: Video.VideoId,
@@ -253,7 +262,7 @@ const getShareVideoPageCatchers = (
 ) => ({
 	PolicyDenied: (e: Policy.PolicyDeniedError) =>
 		renderPolicyDenied(videoId, e.reason),
-	NoSuchElementException: () => renderNoSuchElement(awaitRecording),
+	NoSuchElementException: () => renderNoSuchElement(videoId, awaitRecording),
 });
 
 export async function generateMetadata(
@@ -290,18 +299,27 @@ export async function generateMetadata(
 	).toString();
 
 	return Effect.flatMap(Videos, (v) => v.getByIdForViewing(videoId)).pipe(
-		Effect.map(
+		Effect.flatMap(
 			Option.match({
-				onNone: () =>
+				onNone: (): Effect.Effect<Metadata> =>
 					awaitRecording
-						? {
+						? Effect.succeed({
 								title: "Screencap: Preparing Video",
 								description: "This recording is being made available.",
 								robots: "noindex, nofollow",
-							}
-						: notFound(),
-				onSome: ([video]) => {
-					return {
+							} satisfies Metadata)
+						: Effect.promise(() => isArchivedVideoId(videoId)).pipe(
+								Effect.flatMap((archived) =>
+									archived
+										? Effect.succeed({
+												title: EXPIRED_VIDEO_TITLE,
+												robots: "noindex, nofollow",
+											} satisfies Metadata)
+										: Effect.sync(() => notFound()),
+								),
+							),
+				onSome: ([video]): Effect.Effect<Metadata> =>
+					Effect.succeed({
 						...buildShareVideoMetadata({
 							videoId,
 							name: video.e2ee ? video.name : (generatedTitle ?? video.name),
@@ -314,8 +332,7 @@ export async function generateMetadata(
 						robots: canRenderSocialPreview
 							? "index, follow"
 							: "noindex, nofollow",
-					};
-				},
+					}),
 			}),
 		),
 		Effect.catchTags({
