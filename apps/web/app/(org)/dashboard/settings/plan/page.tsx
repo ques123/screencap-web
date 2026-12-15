@@ -11,18 +11,15 @@ import { PlanSettings } from "./PlanSettings";
 export const metadata: Metadata = { title: "Plan — Screencap" };
 export const dynamic = "force-dynamic";
 
-export default async function PlanPage({
-	searchParams,
-}: {
-	searchParams: Promise<{ upgraded?: string }>;
-}) {
+export default async function PlanPage() {
 	const user = await getCurrentUser();
 	if (!user) redirect("/login");
-	const { upgraded } = await searchParams;
-	if (upgraded && screencapStripeAvailable()) {
-		// The webhook may be late; read Stripe now so the user sees Pro straight away.
+	if (screencapStripeAvailable()) {
+		// Read Stripe on every visit (it does nothing for an account with no Stripe customer). After
+		// checkout the webhook may be late, and after a visit to the billing portal a cancellation
+		// should show at once; this also heals a missed webhook.
 		await syncScreencapSubscription(user.id).catch((error) =>
-			console.error("[screencap-plan] sync after checkout failed", error),
+			console.error("[screencap-plan] sync failed", error),
 		);
 	}
 	const plan = await getScreencapPlan(user.id);
