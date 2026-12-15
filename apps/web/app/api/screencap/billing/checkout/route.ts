@@ -34,6 +34,12 @@ export async function POST() {
 			{ error: "Billing is not available yet." },
 			{ status: 503 },
 		);
+	// Early members and accounts given Pro by an admin must never be charged for what they have.
+	if (plan.plan === "pro" && plan.reason !== "subscribed")
+		return NextResponse.json(
+			{ error: "You're already on Pro." },
+			{ status: 409 },
+		);
 
 	try {
 		const stripe = screencapStripe();
@@ -64,6 +70,16 @@ export async function POST() {
 			return NextResponse.json({ url: portal.url });
 		}
 
+		// A stored customer that Stripe no longer knows (deleted, or made with other keys) is replaced.
+		if (customerId) {
+			const existing = await stripe.customers
+				.retrieve(customerId)
+				.catch((error: { code?: string }) => {
+					if (error?.code === "resource_missing") return null;
+					throw error;
+				});
+			if (!existing || existing.deleted) customerId = null;
+		}
 		if (!customerId) {
 			const customer = await stripe.customers.create({
 				email: user.email,

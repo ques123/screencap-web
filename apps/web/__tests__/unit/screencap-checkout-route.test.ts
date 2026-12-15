@@ -3,11 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
 	user: null as unknown,
 	available: true,
-	plan: { reason: "free" } as { reason: string },
+	plan: { plan: "free", reason: "free" } as { plan: string; reason: string },
 	rows: [] as unknown[][],
 	checkoutCreate: vi.fn(),
 	portalCreate: vi.fn(),
 	customerCreate: vi.fn(),
+	customerRetrieve: vi.fn(),
 	store: vi.fn(),
 }));
 
@@ -41,7 +42,10 @@ vi.mock("@/lib/screencap-stripe", () => ({
 	screencapStripeAvailable: () => mocks.available,
 	storeScreencapCustomerId: mocks.store,
 	screencapStripe: () => ({
-		customers: { create: mocks.customerCreate },
+		customers: {
+			create: mocks.customerCreate,
+			retrieve: mocks.customerRetrieve,
+		},
 		checkout: { sessions: { create: mocks.checkoutCreate } },
 		billingPortal: { sessions: { create: mocks.portalCreate } },
 	}),
@@ -54,8 +58,9 @@ describe("screencap checkout route", () => {
 		vi.clearAllMocks();
 		mocks.user = { id: "user_1", email: "a@b.co" };
 		mocks.available = true;
-		mocks.plan = { reason: "free" };
+		mocks.plan = { plan: "free", reason: "free" };
 		mocks.rows = [];
+		mocks.customerRetrieve.mockResolvedValue({ id: "cus_1" });
 		mocks.customerCreate.mockResolvedValue({ id: "cus_new" });
 		mocks.checkoutCreate.mockResolvedValue({ url: "https://checkout.test/x" });
 		mocks.portalCreate.mockResolvedValue({ url: "https://portal.test/x" });
@@ -72,7 +77,7 @@ describe("screencap checkout route", () => {
 	});
 
 	it("503 when the plan system is not launched", async () => {
-		mocks.plan = { reason: "not_launched" };
+		mocks.plan = { plan: "pro", reason: "not_launched" };
 		expect((await POST()).status).toBe(503);
 	});
 
@@ -89,6 +94,30 @@ describe("screencap checkout route", () => {
 		);
 	});
 
+	it("409 for an early member or an account given Pro, and never opens checkout", async () => {
+		for (const reason of ["early_member", "comp"]) {
+			mocks.plan = { plan: "pro", reason };
+			expect((await POST()).status).toBe(409);
+		}
+		expect(mocks.checkoutCreate).not.toHaveBeenCalled();
+		expect(mocks.customerCreate).not.toHaveBeenCalled();
+	});
+
+	it("reuses a stored customer that Stripe still knows", async () => {
+		mocks.rows = [[{ stripeCustomerId: "cus_1", status: "canceled" }]];
+		await POST();
+		expect(mocks.customerCreate).not.toHaveBeenCalled();
+		expect(mocks.checkoutCreate.mock.calls[0]?.[0].customer).toBe("cus_1");
+	});
+
+	it("replaces a stored customer that Stripe no longer knows", async () => {
+		mocks.rows = [[{ stripeCustomerId: "cus_gone", status: "canceled" }]];
+		mocks.customerRetrieve.mockRejectedValue({ code: "resource_missing" });
+		await POST();
+		expect(mocks.store).toHaveBeenCalledWith("user_1", "cus_new");
+		expect(mocks.checkoutCreate.mock.calls[0]?.[0].customer).toBe("cus_new");
+	});
+
 	it("returns a portal url when already subscribed", async () => {
 		mocks.rows = [
 			[
@@ -99,6 +128,7 @@ describe("screencap checkout route", () => {
 				},
 			],
 		];
+		mocks.plan = { plan: "pro", reason: "subscribed" };
 		const res = await POST();
 		expect(await res.json()).toEqual({ url: "https://portal.test/x" });
 		expect(mocks.checkoutCreate).not.toHaveBeenCalled();

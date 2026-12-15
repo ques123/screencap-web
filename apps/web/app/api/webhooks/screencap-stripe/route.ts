@@ -73,9 +73,10 @@ export async function POST(request: Request) {
 		} else {
 			const invoice = event.data.object as Stripe.Invoice;
 			customerId = idOf(invoice.customer);
+			// Newer API versions no longer put the subscription on the invoice. Without it the
+			// customer is enough: the sync below reads that customer's subscriptions from Stripe.
 			const subId = idOf(invoice.subscription);
 			if (subId) subscription = await stripe.subscriptions.retrieve(subId);
-			else return NextResponse.json({ received: true });
 		}
 
 		if (subscription && !subscriptionHasOurPrice(subscription, priceId))
