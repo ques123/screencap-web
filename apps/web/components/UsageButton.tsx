@@ -21,72 +21,48 @@ export const UsageButton = memo(
 			useDashboardContext();
 
 		// Screencap's own plans. Upstream's "subscribed" is true for everyone here, so once the paid
-		// plan has launched this box shows the account's real plan instead.
+		// plan has launched this box shows the account's real plan instead (sticker box, see
+		// screencap-shell.css). While the plan system is off ("not_launched") the old box below stays.
 		const screencapPlan = user?.screencapPlan;
 		if (screencapPlan && screencapPlan.reason !== "not_launched") {
-			const free = screencapPlan.plan === "free";
-			const summary = free
-				? `Free plan. Videos expire after ${screencapPlan.retentionDays} days.`
-				: "Pro. Your videos do not expire.";
+			const state = planBoxState(screencapPlan);
 			if (sidebarCollapsed) {
 				return (
-					<Tooltip position="right" content={summary}>
+					<Tooltip position="right" content={state.summary}>
 						<Link
-							className="flex justify-center mx-auto w-full"
+							className="block mx-auto w-fit rounded-xl outline-none focus-visible:outline-[3px] focus-visible:outline-[var(--sc-accent)]"
 							href="/dashboard/settings/plan"
 							onClick={toggleMobileNav}
+							aria-label={state.summary}
 						>
-							<Button
-								size="lg"
-								className="overflow-hidden p-0 w-10 h-10 rounded-full truncate min-w-[unset] max-w-10"
-								variant="blue"
-								aria-label={free ? "Upgrade to Pro" : "Pro"}
-							>
-								{free ? (
-									<Sparkles className="text-white size-4" />
+							<span className="sc-pbox-dot">
+								{state.free ? (
+									<Sparkles className="size-4" aria-hidden />
 								) : (
-									<FontAwesomeIcon
-										className="text-white size-4"
-										icon={faCheck}
-									/>
+									<i aria-hidden />
 								)}
-							</Button>
+							</span>
 						</Link>
 					</Tooltip>
 				);
 			}
 			return (
-				<div className="p-3 w-full rounded-xl bg-gray-3">
-					<div className="flex justify-between items-center">
-						<span className="text-xs font-medium text-gray-11">
-							{free ? "Free plan" : "Videos"}
-						</span>
-						<span className="text-xs font-semibold text-gray-12">
-							{free
-								? `Videos expire after ${screencapPlan.retentionDays} days`
-								: "Do not expire"}
-						</span>
-					</div>
-					<Link
-						className="block mt-3"
-						href="/dashboard/settings/plan"
-						onClick={toggleMobileNav}
-					>
-						<Button size="sm" variant="blue" className="w-full">
-							{free ? (
-								<p className="text-white">Upgrade to Pro</p>
-							) : (
-								<>
-									<FontAwesomeIcon
-										className="mr-1 text-white size-4"
-										icon={faCheck}
-									/>
-									<p className="text-white">Pro</p>
-								</>
-							)}
-						</Button>
-					</Link>
-				</div>
+				<Link
+					href="/dashboard/settings/plan"
+					onClick={toggleMobileNav}
+					className={clsx(
+						"sc-pbox",
+						state.row && "sc-pbox--row",
+						state.bad && "sc-pbox--bad",
+					)}
+				>
+					<span className="sc-pbox-t">
+						{!state.free && <i aria-hidden />}
+						{state.title}
+					</span>
+					{state.text && <span className="sc-pbox-p">{state.text}</span>}
+					{state.action && <span className="sc-pbox-a">{state.action}</span>}
+				</Link>
 			);
 		}
 
@@ -194,6 +170,91 @@ export const UsageButton = memo(
 		);
 	},
 );
+
+type PlanBoxState = {
+	free: boolean;
+	row: boolean;
+	bad: boolean;
+	title: string;
+	text: string | null;
+	action: string | null;
+	summary: string;
+};
+
+/** What the sidebar plan box says, per plan state (mockups C-plan-* and A-2a / A-2b). */
+export function planBoxState(plan: {
+	plan: "pro" | "free";
+	reason: string;
+	retentionDays: number;
+	subscription?: {
+		status: string;
+		cancelAtPeriodEnd: boolean;
+		currentPeriodEnd: string | null;
+	} | null;
+}): PlanBoxState {
+	if (plan.plan === "free") {
+		return {
+			free: true,
+			row: false,
+			bad: false,
+			title: "Free plan",
+			text: `Videos expire ${plan.retentionDays} days after recording.`,
+			action: "Pro, $5 a month",
+			summary: `Free plan. Videos expire ${plan.retentionDays} days after recording. Pro is $5 a month.`,
+		};
+	}
+	const paying = plan.reason === "subscribed";
+	if (paying && plan.subscription?.status === "past_due") {
+		return {
+			free: false,
+			row: true,
+			bad: true,
+			title: "Pro",
+			text: null,
+			action: "Update your card",
+			summary: "Pro. Update your card.",
+		};
+	}
+	if (paying && plan.subscription?.cancelAtPeriodEnd) {
+		const end = plan.subscription.currentPeriodEnd
+			? new Date(plan.subscription.currentPeriodEnd).toLocaleDateString(
+					"en-GB",
+					{ day: "numeric", month: "short", timeZone: "UTC" },
+				)
+			: null;
+		if (end) {
+			return {
+				free: false,
+				row: true,
+				bad: false,
+				title: "Pro",
+				text: null,
+				action: `ends ${end}`,
+				summary: `Pro. Ends ${end}.`,
+			};
+		}
+	}
+	if (plan.reason === "early_member") {
+		return {
+			free: false,
+			row: true,
+			bad: false,
+			title: "Pro",
+			text: null,
+			action: "early member",
+			summary: "Pro. Early member.",
+		};
+	}
+	return {
+		free: false,
+		row: false,
+		bad: false,
+		title: "Pro",
+		text: "Videos do not expire.",
+		action: null,
+		summary: "Pro. Videos do not expire.",
+	};
+}
 
 const ShareableLinksMeter = ({
 	used,

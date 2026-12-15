@@ -26,6 +26,14 @@ export const resolveCurrentUser = Effect.gen(function* () {
 						plan: plan.plan,
 						reason: plan.reason,
 						retentionDays: plan.retentionDays,
+						subscription: plan.subscription
+							? {
+									status: plan.subscription.status,
+									cancelAtPeriodEnd: plan.subscription.cancelAtPeriodEnd,
+									currentPeriodEnd:
+										plan.subscription.currentPeriodEnd?.toISOString() ?? null,
+								}
+							: null,
 					},
 				};
 			}),

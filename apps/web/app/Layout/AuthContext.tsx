@@ -15,6 +15,12 @@ export type CurrentUser = {
 		plan: "pro" | "free";
 		reason: string;
 		retentionDays: number;
+		/** Stripe state for the sidebar plan box. Null when there is no subscription. */
+		subscription?: {
+			status: string;
+			cancelAtPeriodEnd: boolean;
+			currentPeriodEnd: string | null;
+		} | null;
 	};
 };
 

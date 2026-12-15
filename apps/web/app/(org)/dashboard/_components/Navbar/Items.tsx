@@ -200,8 +200,8 @@ const AdminNavItems = ({ toggleMobileNav }: Props) => {
 										duration: 0.2,
 									}}
 									className={clsx(
-										"mt-1.5 mx-auto rounded-xl cursor-pointer bg-gray-3",
-										sidebarCollapsed ? "w-fit px-2 py-0.5" : "w-full p-2.5",
+										"mx-auto cursor-pointer sc-org",
+										sidebarCollapsed ? "w-fit sc-org-collapsed" : "w-full",
 									)}
 								>
 									<div
@@ -233,14 +233,14 @@ const AdminNavItems = ({ toggleMobileNav }: Props) => {
 													)}
 													className={clsx(
 														"relative flex-shrink-0 mx-auto",
-														sidebarCollapsed ? "size-6" : "size-7",
+														sidebarCollapsed ? "size-6" : "size-[22px]",
 													)}
 												/>
 											</div>
-											<div className="flex flex-col flex-1 items-center h-10">
+											<div className="flex flex-col flex-1 items-center min-w-0">
 												<div className="flex justify-between items-center w-full">
 													{!sidebarCollapsed && (
-														<p className="text-sm truncate leading-0 text-gray-12">
+														<p className="text-sm truncate">
 															{activeOrg?.organization.name ??
 																"No organization found"}
 														</p>
@@ -350,7 +350,7 @@ const AdminNavItems = ({ toggleMobileNav }: Props) => {
 						<div
 							ref={contentRef}
 							className={clsx(
-								"pt-5",
+								"pt-3",
 								sidebarCollapsed ? "flex flex-col items-center" : "",
 							)}
 						>
@@ -360,28 +360,8 @@ const AdminNavItems = ({ toggleMobileNav }: Props) => {
 								.map((item) => (
 									<div
 										key={item.name}
-										className="flex relative justify-center items-center mb-1.5 w-full"
+										className="flex relative justify-center items-center my-px w-full"
 									>
-										{isPathActive(item.href, item.matchChildren ?? false) && (
-											<motion.div
-												animate={{
-													width: sidebarCollapsed ? 36 : "100%",
-												}}
-												transition={{
-													layout: {
-														type: "tween",
-														duration: 0.15,
-													},
-													width: {
-														type: "tween",
-														duration: 0.05,
-													},
-												}}
-												layoutId="navlinks"
-												className="absolute h-[36px] w-full rounded-xl pointer-events-none bg-gray-3"
-											/>
-										)}
-
 										<NavItem
 											name={item.name}
 											href={item.href}
@@ -396,10 +376,7 @@ const AdminNavItems = ({ toggleMobileNav }: Props) => {
 								))}
 
 							{isAdmin && (
-								<div className="flex relative justify-center items-center mb-1.5 w-full">
-									{pathname.startsWith("/dashboard/admin") && (
-										<div className="absolute h-[36px] w-full rounded-xl pointer-events-none bg-gray-3" />
-									)}
+								<div className="flex relative justify-center items-center my-px w-full">
 									<Tooltip
 										disable={!sidebarCollapsed}
 										content="Admin"
@@ -409,29 +386,17 @@ const AdminNavItems = ({ toggleMobileNav }: Props) => {
 										<a
 											href="/dashboard/admin"
 											className={clsx(
-												"relative border border-transparent transition z-3",
-												sidebarCollapsed
-													? "flex justify-center items-center px-0 w-full size-9"
-													: "px-3 py-2 w-full",
-												"flex overflow-hidden justify-start items-center tracking-tight rounded-xl outline-none hover:bg-gray-2",
+												"sc-nav-item",
+												sidebarCollapsed && "sc-nav-item--collapsed",
+												pathname.startsWith("/dashboard/admin") &&
+													"sc-nav-item--on",
 											)}
 										>
-											<ShieldCheck
-												className={clsx(
-													sidebarCollapsed
-														? "text-gray-12 mx-auto"
-														: "text-gray-10",
-												)}
-												size={sidebarCollapsed ? 18 : 16}
-											/>
-											<p
-												className={clsx(
-													"text-sm text-gray-12 truncate",
-													sidebarCollapsed ? "hidden" : "ml-2.5",
-												)}
-											>
-												Admin
-											</p>
+											{sidebarCollapsed ? (
+												<ShieldCheck className="mx-auto" size={18} />
+											) : (
+												<span className="truncate">Admin</span>
+											)}
 										</a>
 									</Tooltip>
 								</div>
@@ -440,7 +405,7 @@ const AdminNavItems = ({ toggleMobileNav }: Props) => {
 							<SpacesList toggleMobileNav={() => toggleMobileNav?.()} />
 						</div>
 					</div>
-					<div className="pt-2 pb-4 w-full shrink-0">
+					<div className="pt-2 pb-2.5 w-full shrink-0">
 						<UsageButton
 							toggleMobileNav={() => toggleMobileNav?.()}
 							subscribed={user.isPro}
@@ -455,14 +420,14 @@ const AdminNavItems = ({ toggleMobileNav }: Props) => {
 								</Link>
 							</div>
 						)}
-						<p className="mt-2 text-xs text-center truncate text-gray-10">
+						<p className="mt-2 text-xs text-center truncate sc-copy">
 							Screencap {new Date().getFullYear()}.{" "}
 							{/* AGPL-3.0 §13: offer the modified source to network users. */}
 							<a
 								href="https://github.com/ques123/screencap-web"
 								target="_blank"
 								rel="noreferrer"
-								className="underline hover:text-gray-12"
+								className="underline hover:opacity-80"
 							>
 								Source
 							</a>
@@ -544,36 +509,26 @@ const NavItem = ({
 				}}
 				prefetch={true}
 				passHref
+				aria-current={isPathActive(href, matchChildren) ? "page" : undefined}
 				className={classNames(
-					"relative border border-transparent transition z-3",
-					sidebarCollapsed
-						? "flex justify-center items-center px-0 w-full size-9"
-						: "px-3 py-2 w-full",
-					isPathActive(href, matchChildren)
-						? "bg-transparent pointer-events-none"
-						: "hover:bg-gray-2",
-					"flex overflow-hidden justify-start items-center tracking-tight rounded-xl outline-none",
+					"sc-nav-item",
+					sidebarCollapsed && "sc-nav-item--collapsed",
+					isPathActive(href, matchChildren) && "sc-nav-item--on",
 				)}
 			>
-				{cloneElement(icon, {
-					ref: iconRef,
-					className: clsx(
-						sidebarCollapsed ? "text-gray-12 mx-auto" : "text-gray-10",
-					),
-					size: sidebarCollapsed ? 18 : 16,
-				})}
-				<p
-					className={clsx(
-						"text-sm text-gray-12 truncate",
-						sidebarCollapsed ? "hidden" : "ml-2.5",
-					)}
-				>
-					{name}
-				</p>
-				{extraText !== null && !sidebarCollapsed && (
-					<p className="ml-auto text-xs font-medium text-gray-11">
-						{extraText}
-					</p>
+				{sidebarCollapsed ? (
+					cloneElement(icon, {
+						ref: iconRef,
+						className: "mx-auto",
+						size: 18,
+					})
+				) : (
+					<>
+						<span className="truncate">{name}</span>
+						{typeof extraText === "number" && (
+							<span className="sc-nav-cnt">{extraText}</span>
+						)}
+					</>
 				)}
 			</Link>
 		</Tooltip>

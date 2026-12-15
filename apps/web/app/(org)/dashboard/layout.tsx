@@ -122,7 +122,7 @@ export default async function DashboardLayout({
 				>
 					<DashboardPasteImport />
 					<SupportChat userId={user.id} email={user.email} name={user.name} />
-					<div className="bg-gray-2 dashboard-grid sc-sky">
+					<div className="dashboard-grid sc-shell">
 						<DesktopNav />
 						<div className="flex h-full [grid-area:main] focus:outline-none">
 							<MobileNav />

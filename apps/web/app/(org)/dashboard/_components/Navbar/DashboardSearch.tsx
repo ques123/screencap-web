@@ -373,14 +373,14 @@ export function DashboardSearch({
 			<button
 				type="button"
 				onClick={() => setOpen(true)}
-				className="flex group gap-2.5 items-center px-3.5 w-full max-w-[720px] h-10 rounded-xl border transition-colors duration-200 bg-gray-3 border-gray-4 hover:bg-gray-4 hover:border-gray-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-6"
+				className="sc-search group"
 				aria-label="Search dashboard"
 			>
-				<Search className="flex-shrink-0 size-4 transition-colors text-gray-10 group-hover:text-gray-11" />
-				<span className="flex-1 text-[13px] text-left truncate text-gray-10">
+				<Search className="flex-shrink-0 size-4" aria-hidden />
+				<span className="flex-1 text-[13px] text-left truncate">
 					Search caps, spaces, settings…
 				</span>
-				<kbd className="hidden items-center px-1.5 h-5 text-[11px] font-medium rounded-md border select-none sm:inline-flex text-gray-10 border-gray-4 bg-gray-1">
+				<kbd className="hidden items-center px-1.5 h-5 text-[11px] font-medium rounded-md border select-none sm:inline-flex text-gray-10 border-gray-4 bg-white/70">
 					{shortcutKey}
 				</kbd>
 			</button>

@@ -18,10 +18,25 @@ import {
 	resolveEffectiveVideoRules,
 } from "@cap/web-backend";
 import { type ImageUpload, Video } from "@cap/web-domain";
-import { and, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import {
+	and,
+	count,
+	desc,
+	eq,
+	inArray,
+	isNull,
+	lt,
+	max,
+	sql,
+} from "drizzle-orm";
 import { type Array, Effect } from "effect";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import {
+	buildExpiryNotice,
+	expiringSoonCutoff,
+} from "@/lib/screencap-library-expiry";
+import { getScreencapPlan } from "@/lib/screencap-plan";
 import { runPromise } from "@/lib/server";
 import { Caps } from "./Caps";
 
@@ -123,6 +138,30 @@ const getSharedSpacesForVideos = Effect.fn(function* (
 
 	return sharedSpacesMap;
 });
+
+/**
+ * Free plan only: how many of this account's videos (all organizations, not just the loaded page)
+ * expire within the next day or are already due, and the latest of their expiry dates.
+ */
+async function getExpiryNotice(userId: typeof videos.$inferSelect.ownerId) {
+	const plan = await getScreencapPlan(userId).catch(() => null);
+	if (!plan || plan.plan !== "free" || plan.reason === "not_launched")
+		return null;
+	const [row] = await db()
+		.select({ count: count(), latest: max(videos.createdAt) })
+		.from(videos)
+		.where(
+			and(
+				eq(videos.ownerId, userId),
+				lt(videos.createdAt, expiringSoonCutoff(plan.retentionDays)),
+			),
+		);
+	return buildExpiryNotice(
+		row?.count ?? 0,
+		row?.latest ?? null,
+		plan.retentionDays,
+	);
+}
 
 export default async function CapsPage(props: PageProps<"/dashboard/caps">) {
 	const searchParams = await props.searchParams;
@@ -256,13 +295,22 @@ export default async function CapsPage(props: PageProps<"/dashboard/caps">) {
 				.limit(1)
 		: Promise.resolve([]);
 
-	const [totalCountResult, videoData, foldersData, [organizationSettingsRow]] =
-		await Promise.all([
-			totalCountPromise,
-			videoDataPromise,
-			foldersDataPromise,
-			organizationSettingsPromise,
-		]);
+	const [
+		totalCountResult,
+		videoData,
+		foldersData,
+		[organizationSettingsRow],
+		expiryNotice,
+	] = await Promise.all([
+		totalCountPromise,
+		videoDataPromise,
+		foldersDataPromise,
+		organizationSettingsPromise,
+		getExpiryNotice(userId).catch((error) => {
+			console.error("Failed to load the expiry notice", error);
+			return null;
+		}),
+	]);
 	const totalCount = totalCountResult[0]?.count || 0;
 	const organizationSettings = organizationSettingsRow?.settings ?? null;
 
@@ -343,6 +391,7 @@ export default async function CapsPage(props: PageProps<"/dashboard/caps">) {
 			analyticsEnabled
 			hasMacApp={desktopApps.mac}
 			hasWindowsApp={desktopApps.windows}
+			expiryNotice={expiryNotice}
 		/>
 	);
 }

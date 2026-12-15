@@ -9,43 +9,31 @@ import { editDate } from "@/actions/videos/edit-date";
 import { editTitle } from "@/actions/videos/edit-title";
 import { useDashboardContext } from "@/app/(org)/dashboard/Contexts";
 import { Tooltip } from "@/components/Tooltip";
+import { expiryMark, formatShortDay } from "@/lib/screencap-library-expiry";
 import type { CapCardProps } from "./CapCard";
 
 interface CapContentProps {
 	cap: CapCardProps["cap"];
 	userId?: string;
 	sharedCapCard?: boolean;
-	hideSharedStatus?: boolean;
 	isOwner: boolean;
-	setIsSharingDialogOpen: (isSharingDialogOpen: boolean) => void;
-}
-
-/** Based on createdAt (when it was recorded), not the editable display date. */
-function expiryText(createdAt: Date, retentionDays: number): string {
-	const msLeft =
-		new Date(createdAt).getTime() + retentionDays * 86400000 - Date.now();
-	const days = Math.ceil(msLeft / 86400000);
-	if (days <= 0) return "Expires today";
-	if (days === 1) return "Expires tomorrow";
-	return `Expires in ${days} days`;
 }
 
 export const CapCardContent: React.FC<CapContentProps> = ({
 	cap,
 	userId,
 	sharedCapCard = false,
-	hideSharedStatus,
 	isOwner,
-	setIsSharingDialogOpen,
 }) => {
 	const router = useRouter();
 	const { user: planUser } = useDashboardContext();
-	const expiryLabel =
+	// Free plan only, from createdAt (when it was recorded), never the editable display date.
+	const expiry =
 		isOwner &&
 		!sharedCapCard &&
 		planUser?.screencapPlan.plan === "free" &&
 		planUser.screencapPlan.reason !== "not_launched"
-			? expiryText(cap.createdAt, planUser.screencapPlan.retentionDays)
+			? expiryMark(cap.createdAt, planUser.screencapPlan.retentionDays)
 			: null;
 	const effectiveDate = cap.metadata?.customCreatedAt
 		? new Date(cap.metadata.customCreatedAt)
@@ -148,49 +136,9 @@ export const CapCardContent: React.FC<CapContentProps> = ({
 		}
 	};
 
-	const renderSharedStatus = () => {
-		const baseClassName = clsx(
-			"text-sm text-gray-10 transition-colors duration-200 flex items-center mb-1",
-			"hover:text-gray-12",
-			hideSharedStatus ? "pointer-events-none" : "cursor-pointer",
-		);
-		if (isOwner && !hideSharedStatus) {
-			const hasSpaceSharing =
-				(cap.sharedOrganizations?.length ?? 0) > 0 ||
-				(cap.sharedSpaces?.length ?? 0) > 0;
-			const isPublic = cap.public;
-
-			if (!hasSpaceSharing && !isPublic) {
-				return (
-					<p
-						className={baseClassName}
-						onClick={() => setIsSharingDialogOpen(true)}
-					>
-						Not shared{" "}
-						<FontAwesomeIcon className="ml-2 size-2.5" icon={faChevronDown} />
-					</p>
-				);
-			} else {
-				return (
-					<p
-						className={baseClassName}
-						onClick={() => setIsSharingDialogOpen(true)}
-					>
-						Shared{" "}
-						<FontAwesomeIcon className="ml-1 size-2.5" icon={faChevronDown} />
-					</p>
-				);
-			}
-		} else {
-			return <p className={baseClassName}>Shared with you</p>;
-		}
-	};
-
 	return (
 		<div>
-			<div className="h-[1.25rem] mb-1">
-				{" "}
-				{/* Fixed height container */}
+			<div className="h-[1.2rem] mb-0.5">
 				{isEditing && !sharedCapCard ? (
 					<textarea
 						rows={1}
@@ -198,11 +146,16 @@ export const CapCardContent: React.FC<CapContentProps> = ({
 						onChange={(e) => setTitle(e.target.value)}
 						onBlur={() => handleTitleBlur(cap.name)}
 						onKeyDown={(e) => handleTitleKeyDown(e)}
-						className="text-md resize-none bg-transparent truncate w-full border-0 outline-0 text-gray-12 font-medium p-0 m-0 h-[1.25rem] overflow-hidden leading-[1.25rem] tracking-normal font-[inherit]"
+						aria-label="Recording title"
+						className="sc-cap-title block resize-none bg-transparent w-full border-0 outline-0 p-0 m-0 h-[1.2rem] overflow-hidden"
 					/>
 				) : (
 					<p
-						className="text-md truncate leading-[1.25rem] text-gray-12 font-medium p-0 m-0 h-[1.25rem] tracking-normal"
+						className={clsx(
+							"sc-cap-title",
+							!sharedCapCard && userId === cap.ownerId && "cursor-text",
+						)}
+						title={title}
 						onClick={() => {
 							if (!sharedCapCard) {
 								if (userId === cap.ownerId) {
@@ -216,9 +169,7 @@ export const CapCardContent: React.FC<CapContentProps> = ({
 				)}
 			</div>
 
-			{renderSharedStatus()}
-			<div className="mb-1 h-[1.5rem]">
-				{" "}
+			<div className="h-[19px]">
 				{isDateEditing && !sharedCapCard ? (
 					<div className="flex items-center h-full">
 						<input
@@ -227,26 +178,77 @@ export const CapCardContent: React.FC<CapContentProps> = ({
 							onChange={handleDateChange}
 							onBlur={handleDateBlur}
 							onKeyDown={handleDateKeyDown}
-							className="text-sm w-full truncate text-gray-10 bg-transparent focus:outline-none h-full leading-[1.5rem]"
+							aria-label="Recording date"
+							className="sc-cap-date w-full truncate bg-transparent focus:outline-none h-full"
 							placeholder="YYYY-MM-DD HH:mm:ss"
 						/>
 					</div>
 				) : (
 					<Tooltip content={`Recording created at ${effectiveDate}`}>
 						<p
-							className="text-sm truncate text-gray-10 cursor-pointer flex items-center h-full leading-[1.5rem]"
+							className="sc-cap-date truncate cursor-pointer flex items-center h-full"
 							onClick={handleDateClick}
+							suppressHydrationWarning
 						>
 							{showFullDate
 								? moment(effectiveDate).format("YYYY-MM-DD HH:mm:ss")
-								: moment(effectiveDate).fromNow()}
+								: `Recorded ${formatShortDay(effectiveDate)}`}
 						</p>
 					</Tooltip>
 				)}
 			</div>
-			{expiryLabel && (
-				<p className="text-xs truncate text-gray-10">{expiryLabel}</p>
+			{expiry && (
+				<div className="sc-cap-exp" suppressHydrationWarning>
+					{expiry.kind === "later" ? (
+						expiry.label
+					) : (
+						<span
+							className={clsx(
+								"sc-pill",
+								expiry.kind === "today" && "sc-pill--tilt",
+							)}
+						>
+							<i aria-hidden />
+							{expiry.label}
+						</span>
+					)}
+				</div>
 			)}
 		</div>
 	);
+};
+
+/** The "Shared / Not shared" control (opens the sharing dialog). Lives in the card's meta row. */
+export const CapCardSharedStatus = ({
+	cap,
+	isOwner,
+	hideSharedStatus,
+	onOpen,
+}: {
+	cap: CapCardProps["cap"];
+	isOwner: boolean;
+	hideSharedStatus?: boolean;
+	onOpen: () => void;
+}) => {
+	const className = clsx(
+		"inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--scs-muted)] transition-colors",
+		"hover:text-[var(--scs-ink)]",
+	);
+	if (isOwner && !hideSharedStatus) {
+		const hasSpaceSharing =
+			(cap.sharedOrganizations?.length ?? 0) > 0 ||
+			(cap.sharedSpaces?.length ?? 0) > 0;
+		const shared = hasSpaceSharing || Boolean(cap.public);
+		return (
+			<button
+				type="button"
+				className={clsx(className, "cursor-pointer")}
+				onClick={onOpen}
+			>
+				{shared ? "Shared" : "Not shared"}
+				<FontAwesomeIcon className="size-2.5" icon={faChevronDown} />
+			</button>
+		);
+	}
+	return <span className={className}>Shared with you</span>;
 };

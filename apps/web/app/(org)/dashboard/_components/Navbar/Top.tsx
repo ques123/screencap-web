@@ -107,12 +107,14 @@ const Top = () => {
 	return (
 		<div
 			className={clsx(
-				"flex fixed z-40 justify-between items-center py-3 pr-2 pl-5 w-full md:relative mt-[60px] lg:mt-0 lg:py-[19px] lg:pl-0 lg:pr-5",
-				"top-0 bg-gray-1 lg:bg-transparent",
+				"flex fixed z-40 justify-between items-center h-[52px] pr-3 pl-4 w-full md:relative mt-[56px] lg:mt-0 lg:h-14 lg:pl-0 lg:pr-5",
+				"top-0 bg-transparent",
 			)}
 		>
 			<div className="flex flex-col gap-0.5 min-w-0 shrink">
-				{activeSpace && <span className="text-xs text-gray-11">Space</span>}
+				{activeSpace && (
+					<span className="text-xs text-[var(--scs-muted)]">Space</span>
+				)}
 				<div className="flex gap-1.5 items-center">
 					{activeSpace && (
 						<SignedImageUrl
@@ -122,12 +124,10 @@ const Top = () => {
 							className="relative flex-shrink-0 size-5"
 						/>
 					)}
-					<p className="relative text-lg truncate text-gray-12 lg:text-2xl">
-						{title}
-					</p>
+					<h1 className="relative sc-head-title">{title}</h1>
 				</div>
 			</div>
-			<div className="hidden flex-1 justify-start px-6 min-w-0 lg:flex">
+			<div className="hidden flex-1 justify-start px-6 min-w-0 lg:flex lg:pl-[24px]">
 				<DashboardSearch />
 			</div>
 			<div className="flex gap-4 justify-end items-center shrink-0">
@@ -147,11 +147,7 @@ const Top = () => {
 							anyNewNotifications ? " (new notifications available)" : ""
 						}`}
 						aria-expanded={toggleNotifications}
-						className="relative justify-center data-[state=open]:hover:bg-gray-5 items-center bg-gray-3
-                rounded-full transition-colors cursor-pointer lg:flex
-                hover:bg-gray-5 data-[state=open]:bg-gray-5
-                focus:outline-none
-                size-9"
+						className="sc-round relative cursor-pointer lg:flex"
 					>
 						{anyNewNotifications && (
 							<div className="absolute right-0 top-1 z-10">
@@ -161,7 +157,7 @@ const Top = () => {
 								</div>
 							</div>
 						)}
-						<FontAwesomeIcon className="text-gray-12 size-3.5" icon={faBell} />
+						<FontAwesomeIcon className="size-3.5" icon={faBell} />
 					</button>
 					<AnimatePresence>
 						{toggleNotifications && (
@@ -269,9 +265,11 @@ const User = () => {
 			/>
 			<Popover open={menuOpen} onOpenChange={setMenuOpen}>
 				<PopoverTrigger asChild>
-					<div
+					<button
+						type="button"
+						aria-label="Account menu"
 						data-state={menuOpen ? "open" : "closed"}
-						className="flex gap-2 justify-between  items-center p-2 rounded-xl border data-[state=open]:border-gray-3 data-[state=open]:bg-gray-3 border-transparent transition-colors cursor-pointer group lg:gap-6 hover:border-gray-3"
+						className="sc-me group"
 					>
 						<div className="flex items-center">
 							<SignedImageUrl
@@ -280,15 +278,13 @@ const User = () => {
 								letterClass="text-xs lg:text-md"
 								className="flex-shrink-0 size-[24px] text-gray-12"
 							/>
-							<span className="ml-2 text-sm truncate lg:ml-2 lg:text-md text-gray-12">
-								{user.name ?? "User"}
-							</span>
+							<span className="ml-2 truncate">{user.name ?? "User"}</span>
 						</div>
 						<MoreVertical
 							data-state={menuOpen ? "open" : "closed"}
-							className="w-5 h-5 data-[state=open]:text-gray-12 transition-colors text-gray-10 group-hover:text-gray-12"
+							className="w-4 h-4 opacity-60 transition-opacity group-hover:opacity-100"
 						/>
-					</div>
+					</button>
 				</PopoverTrigger>
 				<PopoverContent className="p-1 w-48">
 					<Command>

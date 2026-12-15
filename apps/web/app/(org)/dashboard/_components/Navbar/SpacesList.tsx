@@ -1,6 +1,5 @@
 "use client";
 
-import { Button } from "@cap/ui";
 import type { Space } from "@cap/web-domain";
 import {
 	faLayerGroup,
@@ -129,40 +128,31 @@ const SpacesList = ({ toggleMobileNav }: { toggleMobileNav?: () => void }) => {
 		params.spaceId === spaceId;
 
 	return (
-		<div className="flex flex-col mt-4">
+		<div className="flex flex-col mt-1">
 			<div
 				className={clsx(
-					"flex items-center mb-3",
-					sidebarCollapsed ? "justify-center" : "justify-between",
+					sidebarCollapsed
+						? "flex items-center justify-center mb-2 mt-2"
+						: "sc-nav-sec",
 				)}
 			>
-				<h2
-					className={clsx(
-						"text-sm font-medium truncate text-gray-12",
-						sidebarCollapsed ? "hidden" : "flex",
-					)}
-				>
+				<h2 className={clsx("truncate", sidebarCollapsed && "hidden")}>
 					Spaces
 				</h2>
 				<Tooltip position="right" content="Create space">
-					<Button
-						className={clsx(
-							"p-0 min-w-[unset] hover:bg-gray-3",
-							sidebarCollapsed ? "size-8" : "size-7",
-						)}
-						variant="white"
+					<button
+						type="button"
+						aria-label="Create space"
+						className="sc-nav-plus"
 						onClick={() => {
 							setShowSpaceDialog(true);
 						}}
 					>
 						<FontAwesomeIcon
-							className={clsx(
-								"text-gray-12",
-								sidebarCollapsed ? "size-4" : "size-3",
-							)}
+							className={sidebarCollapsed ? "size-4" : "size-3"}
 							icon={faPlus}
 						/>
-					</Button>
+					</button>
 				</Tooltip>
 			</div>
 
@@ -178,30 +168,20 @@ const SpacesList = ({ toggleMobileNav }: { toggleMobileNav?: () => void }) => {
 					onMouseEnter={() => layersIconRef.current?.startAnimation()}
 					onMouseLeave={() => layersIconRef.current?.stopAnimation()}
 					href="/dashboard/spaces/browse"
+					aria-current={
+						pathname.includes("/dashboard/spaces/browse") ? "page" : undefined
+					}
 					className={clsx(
-						"relative border border-transparent transition z-3",
-						sidebarCollapsed
-							? "flex justify-center px-0 mb-2 items-center w-full size-10"
-							: "py-2 w-full px-3 mb-2",
-						pathname.includes("/dashboard/spaces/browse")
-							? "bg-gray-3 pointer-events-none"
-							: "hover:bg-gray-2",
-						"flex items-center justify-start rounded-xl outline-none tracking-tight overflow-hidden",
+						"sc-nav-item my-px",
+						sidebarCollapsed && "sc-nav-item--collapsed",
+						pathname.includes("/dashboard/spaces/browse") && "sc-nav-item--on",
 					)}
 				>
-					<LayersIcon
-						ref={layersIconRef}
-						className={clsx(sidebarCollapsed ? "text-gray-12" : "text-gray-10")}
-						size={sidebarCollapsed ? 18 : 14}
-					/>
-					<p
-						className={clsx(
-							"text-sm text-gray-12 truncate",
-							sidebarCollapsed ? "hidden" : "ml-2.5",
-						)}
-					>
-						Browse spaces
-					</p>
+					{sidebarCollapsed ? (
+						<LayersIcon ref={layersIconRef} className="mx-auto" size={18} />
+					) : (
+						<span className="truncate">Browse spaces</span>
+					)}
 				</Link>
 			</Tooltip>
 
@@ -216,33 +196,15 @@ const SpacesList = ({ toggleMobileNav }: { toggleMobileNav?: () => void }) => {
 						>
 							<li
 								className={clsx(
-									"relative transition-colors border border-transparent overflow-visible duration-150 rounded-xl mb-1.5",
+									"relative transition-colors overflow-visible duration-150 rounded-xl my-px list-none",
 									activeSpaceParams(space.id)
-										? "hover:bg-gray-3 cursor-default"
+										? "cursor-default"
 										: "cursor-pointer",
 								)}
 								onDragOver={(e) => handleDragOver(e, space.id)}
 								onDragLeave={handleDragLeave}
 								onDrop={(e) => handleDrop(e, space.id)}
 							>
-								{activeSpaceParams(space.id) && (
-									<motion.div
-										layoutId="navlinks"
-										className={clsx(
-											"absolute rounded-xl bg-gray-3",
-											sidebarCollapsed
-												? "inset-0 right-0 left-0 mx-auto"
-												: "inset-0",
-										)}
-										style={{ willChange: "transform" }}
-										transition={{
-											layout: {
-												type: "tween",
-												duration: 0.1,
-											},
-										}}
-									/>
-								)}
 								<AnimatePresence>
 									{activeDropTarget === space.id && (
 										<motion.div
@@ -256,31 +218,26 @@ const SpacesList = ({ toggleMobileNav }: { toggleMobileNav?: () => void }) => {
 								</AnimatePresence>
 								<Link
 									href={`/dashboard/spaces/${space.id}`}
+									aria-current={
+										activeSpaceParams(space.id) ? "page" : undefined
+									}
 									className={clsx(
-										"flex relative z-10 items-center px-2 py-2 truncate rounded-xl transition-colors group",
-										sidebarCollapsed ? "justify-center" : "",
-										activeSpaceParams(space.id)
-											? "hover:bg-gray-3"
-											: "hover:bg-gray-2",
-										space.primary ? "h-10" : "h-fit",
+										"sc-nav-item relative z-10 group",
+										sidebarCollapsed && "sc-nav-item--collapsed",
+										activeSpaceParams(space.id) && "sc-nav-item--on",
 									)}
 								>
-									<SignedImageUrl
-										image={space.iconUrl}
-										name={space.name}
-										letterClass={clsx(
-											sidebarCollapsed ? "text-sm" : "text-[11px]",
-										)}
-										className={clsx(
-											"relative flex-shrink-0",
-											sidebarCollapsed ? "size-6" : "size-5",
-										)}
-									/>
+									{sidebarCollapsed && (
+										<SignedImageUrl
+											image={space.iconUrl}
+											name={space.name}
+											letterClass="text-sm"
+											className="relative flex-shrink-0 size-6"
+										/>
+									)}
 									{!sidebarCollapsed && (
 										<>
-											<span className="ml-2.5 text-sm truncate transition-colors text-gray-11 group-hover:text-gray-12">
-												{space.name}
-											</span>
+											<span className="truncate">{space.name}</span>
 											{space.hasPassword && (
 												<FontAwesomeIcon
 													icon={faLock}
