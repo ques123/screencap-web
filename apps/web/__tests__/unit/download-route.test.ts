@@ -29,7 +29,17 @@ describe("desktop download route", () => {
 		expect(response.headers.get("location")).toBe(url);
 	});
 
-	it.each(["windows", "linux-deb", "linux-rpm", "bogus"])(
+	it.each(["windows", "win", "windows-x64"])(
+		"redirects %s to the Windows installer",
+		async (platform) => {
+			const response = await call(platform);
+			expect(response.headers.get("location")).toBe(
+				"https://screencap.co/dl/Screencap_x64-setup.exe",
+			);
+		},
+	);
+
+	it.each(["linux-deb", "linux-rpm", "bogus"])(
 		"redirects %s to the unavailable notice",
 		async (platform) => {
 			const response = await call(platform);
