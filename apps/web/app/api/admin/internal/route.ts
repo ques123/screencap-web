@@ -10,6 +10,7 @@ import {
 	restoreRecording,
 	unblockUser,
 } from "@/lib/screencap-admin";
+import { setProOverride } from "@/lib/screencap-admin/users";
 import { isCronAuthorized, notFound } from "../_guard";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +30,7 @@ type Body = {
 	limit?: number;
 	offset?: number;
 	before?: number;
+	plan?: string;
 };
 
 function str(v: unknown): string | undefined {
@@ -99,6 +101,18 @@ export async function POST(request: Request) {
 				const videoId = str(body.videoId);
 				if (!videoId) return bad("videoId is required");
 				return Response.json(await restoreRecording(videoId, ADMIN));
+			}
+			case "set-plan": {
+				// plan: "pro" gives Pro (and restores archived videos), "free" forces the free plan,
+				// "auto" goes back to the normal rules.
+				const userId = await resolveUserId(body);
+				if (!userId) return bad("No account with that email or id");
+				const plan = str(body.plan);
+				if (plan !== "pro" && plan !== "free" && plan !== "auto")
+					return bad("plan must be pro, free or auto");
+				return Response.json(
+					await setProOverride(userId, plan === "auto" ? null : plan, ADMIN),
+				);
 			}
 			case "users":
 				return Response.json(
