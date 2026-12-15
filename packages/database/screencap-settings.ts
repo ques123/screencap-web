@@ -11,6 +11,10 @@ export type ScreencapSettings = {
 	blockedCountries: string[];
 	maxRecordingMinutes: number | null;
 	maxStorageHours: number | null;
+	/** ISO datetime when the paid plan starts; null = plan system off, nothing expires. */
+	proLaunchAt: string | null;
+	/** Days a free-plan video stays available (counted from its recording date). */
+	freeRetentionDays: number;
 };
 
 export type ScreencapSettingKey = keyof ScreencapSettings;
@@ -23,6 +27,8 @@ export const SETTING_KEYS: ScreencapSettingKey[] = [
 	"blockedCountries",
 	"maxRecordingMinutes",
 	"maxStorageHours",
+	"proLaunchAt",
+	"freeRetentionDays",
 ];
 
 export type SettingsEnv = {
@@ -66,6 +72,8 @@ export function settingsFromEnv(env: SettingsEnv): ScreencapSettings {
 		),
 		maxRecordingMinutes: seconds === null ? null : seconds / 60,
 		maxStorageHours: storageSeconds === null ? null : storageSeconds / 3600,
+		proLaunchAt: null,
+		freeRetentionDays: 14,
 	};
 }
 
@@ -107,6 +115,13 @@ export function mergeSettings(
 	if (rec !== undefined) out.maxRecordingMinutes = rec;
 	const stor = numberOrNull(rows.maxStorageHours);
 	if (stor !== undefined) out.maxStorageHours = stor;
+	const launch = rows.proLaunchAt;
+	if (launch === null) out.proLaunchAt = null;
+	else if (typeof launch === "string" && !Number.isNaN(Date.parse(launch)))
+		out.proLaunchAt = launch;
+	const days = rows.freeRetentionDays;
+	if (typeof days === "number" && Number.isInteger(days) && days >= 1)
+		out.freeRetentionDays = days;
 	return out;
 }
 

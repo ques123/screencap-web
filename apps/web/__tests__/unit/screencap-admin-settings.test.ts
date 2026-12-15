@@ -26,6 +26,8 @@ describe("settings env fallback", () => {
 			blockedCountries: [],
 			maxRecordingMinutes: null,
 			maxStorageHours: null,
+			proLaunchAt: null,
+			freeRetentionDays: 14,
 		});
 	});
 
@@ -93,6 +95,34 @@ describe("validateSettingsPatch", () => {
 			blockedCountries: ["TH"],
 			maxStorageHours: null,
 		});
+	});
+	it("validates the paid-plan settings", () => {
+		expect(
+			validateSettingsPatch({
+				proLaunchAt: "2027-01-01T00:00:00Z",
+				freeRetentionDays: 7,
+			}),
+		).toEqual({
+			proLaunchAt: "2027-01-01T00:00:00.000Z",
+			freeRetentionDays: 7,
+		});
+		expect(validateSettingsPatch({ proLaunchAt: null })).toEqual({
+			proLaunchAt: null,
+		});
+		expect(() => validateSettingsPatch({ proLaunchAt: "soon" })).toThrow();
+		expect(() => validateSettingsPatch({ freeRetentionDays: 0 })).toThrow();
+		expect(() => validateSettingsPatch({ freeRetentionDays: 1.5 })).toThrow();
+	});
+	it("merges the paid-plan settings from rows", () => {
+		const s = mergeSettings(
+			{},
+			{ proLaunchAt: "2027-01-01T00:00:00.000Z", freeRetentionDays: 30 },
+		);
+		expect(s.proLaunchAt).toBe("2027-01-01T00:00:00.000Z");
+		expect(s.freeRetentionDays).toBe(30);
+		const d = mergeSettings({}, { proLaunchAt: "junk", freeRetentionDays: 0 });
+		expect(d.proLaunchAt).toBeNull();
+		expect(d.freeRetentionDays).toBe(14);
 	});
 	it("rejects bad values", () => {
 		expect(() =>

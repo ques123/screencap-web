@@ -45,6 +45,10 @@ export type AdminUserRow = {
 	proRevoked: boolean;
 	apps: string[];
 	source: SignupSource;
+	plan: "pro" | "free";
+	/** Plain-words plan, e.g. "Pro (early member)". */
+	planLabel: string;
+	archivedVideos: number;
 };
 
 export type SignupSourceKind =
@@ -109,6 +113,7 @@ export type AdminUserDetail = AdminUserRow & {
 	storageHoursOverride: number | null;
 	recordingMinutesOverride: number | null;
 	note: string | null;
+	proOverride: "pro" | "free" | null;
 	recentRecordings: AdminRecordingRow[];
 	clients: AdminUserClients;
 	/** Limits that apply to this user right now, in the units the overrides use. */

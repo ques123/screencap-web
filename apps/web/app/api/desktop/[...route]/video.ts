@@ -29,6 +29,7 @@ import { z } from "zod";
 import { isE2eeVideo, parseE2eeCreateParams } from "@/lib/e2ee";
 import { invalidateGoogleDriveStorageQuotaCache } from "@/lib/google-drive-storage-quota";
 import { maybeStartLiveTranscription } from "@/lib/live-transcribe";
+import { getArchivedVideo } from "@/lib/screencap-archive";
 import {
 	checkCanCreateRecording,
 	checkRecordingLength,
@@ -226,6 +227,11 @@ app.get(
 					});
 				}
 			}
+
+			// An archived (expired) video still owns its id: creating a new one with the same id
+			// would clash with the snapshot kept for restore.
+			if (createWithId && videoId && (await getArchivedVideo(videoId)))
+				return c.json({ error: "video_archived" }, { status: 409 });
 
 			const storageCheck = await checkCanCreateRecording(user.id);
 			if (!storageCheck.ok)

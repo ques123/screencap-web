@@ -899,9 +899,62 @@ export const screencapUserAdmin = mysqlTable("screencap_user_admin", {
 	blockReason: text("blockReason"),
 	storageHoursOverride: int("storageHoursOverride"),
 	recordingMinutesOverride: int("recordingMinutesOverride"),
+	/** Paid-plan override: "pro" gives Pro, "free" forces free, null = automatic. */
+	proOverride: varchar("proOverride", { length: 8 }).$type<"pro" | "free">(),
 	note: text("note"),
 	updatedAt: timestamp("updated_at").notNull().defaultNow().onUpdateNow(),
 });
+
+export const screencapSubscriptions = mysqlTable(
+	"screencap_subscriptions",
+	{
+		userId: nanoId("userId").notNull().primaryKey().$type<User.UserId>(),
+		stripeCustomerId: varchar("stripeCustomerId", { length: 255 }),
+		stripeSubscriptionId: varchar("stripeSubscriptionId", { length: 255 }),
+		status: varchar("status", { length: 32 }),
+		priceId: varchar("priceId", { length: 255 }),
+		currentPeriodEnd: timestamp("currentPeriodEnd"),
+		cancelAtPeriodEnd: boolean("cancelAtPeriodEnd").notNull().default(false),
+		updatedAt: timestamp("updatedAt").notNull().defaultNow().onUpdateNow(),
+	},
+	(table) => [
+		index("stripe_customer_idx").on(table.stripeCustomerId),
+		index("stripe_subscription_idx").on(table.stripeSubscriptionId),
+	],
+);
+
+export const screencapArchivedVideos = mysqlTable(
+	"screencap_archived_videos",
+	{
+		videoId: nanoId("videoId").notNull().primaryKey().$type<Video.VideoId>(),
+		ownerId: nanoId("ownerId").notNull().$type<User.UserId>(),
+		title: varchar("title", { length: 255 }),
+		recordedAt: timestamp("recordedAt").notNull(),
+		snapshot: json("snapshot").notNull().$type<{
+			video: Record<string, unknown>;
+			uploads: Record<string, unknown>[];
+		}>(),
+		state: varchar("state", { length: 16 })
+			.notNull()
+			.$type<"archived" | "restored">(),
+		archivedAt: timestamp("archivedAt").notNull().defaultNow(),
+		restoredAt: timestamp("restoredAt"),
+		lastAttemptNoticeAt: timestamp("lastAttemptNoticeAt"),
+		attemptCount: int("attemptCount").notNull().default(0),
+	},
+	(table) => [index("owner_state_idx").on(table.ownerId, table.state)],
+);
+
+export const screencapExpiryWarnings = mysqlTable(
+	"screencap_expiry_warnings",
+	{
+		videoId: nanoId("videoId").notNull().primaryKey().$type<Video.VideoId>(),
+		userId: nanoId("userId").notNull().$type<User.UserId>(),
+		warnedAt: timestamp("warnedAt").notNull().defaultNow(),
+		emailed: boolean("emailed").notNull().default(false),
+	},
+	(table) => [index("user_idx").on(table.userId)],
+);
 
 export const screencapRemovedVideos = mysqlTable(
 	"screencap_removed_videos",

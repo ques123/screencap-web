@@ -78,6 +78,12 @@ export default async function AdminUsersPage({
 									)}
 									{u.blocked && <Chip tone="red">Blocked</Chip>}
 									{u.proRevoked && <Chip tone="amber">Pro revoked</Chip>}
+									<Chip tone={u.plan === "free" ? "amber" : undefined}>
+										{u.planLabel}
+									</Chip>
+									{u.archivedVideos > 0 && (
+										<Chip tone="amber">{u.archivedVideos} archived</Chip>
+									)}
 									<SourceChip source={u.source} />
 									{u.apps.map((app) => (
 										<Chip key={app} tone="green">

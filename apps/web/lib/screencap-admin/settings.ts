@@ -94,6 +94,28 @@ export function validateSettingsPatch(
 			"Max storage hours",
 			patch.maxStorageHours,
 		);
+	if (patch.proLaunchAt !== undefined) {
+		if (patch.proLaunchAt === null) out.proLaunchAt = null;
+		else {
+			if (
+				typeof patch.proLaunchAt !== "string" ||
+				Number.isNaN(Date.parse(patch.proLaunchAt))
+			)
+				throw new Error("Launch date must be a valid date and time, or empty");
+			out.proLaunchAt = new Date(patch.proLaunchAt).toISOString();
+		}
+	}
+	if (patch.freeRetentionDays !== undefined) {
+		if (
+			typeof patch.freeRetentionDays !== "number" ||
+			!Number.isInteger(patch.freeRetentionDays) ||
+			patch.freeRetentionDays < 1
+		)
+			throw new Error(
+				"Days a free video stays available must be a whole number, 1 or more",
+			);
+		out.freeRetentionDays = patch.freeRetentionDays;
+	}
 	return out;
 }
 

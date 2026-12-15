@@ -39,6 +39,9 @@ export default async function AdminUserPage({
 					<CardTitle className="break-all">{u.email}</CardTitle>
 					{u.blocked && <Chip tone="red">Blocked</Chip>}
 					{u.proRevoked && <Chip tone="amber">Pro revoked</Chip>}
+					<Chip tone={u.plan === "free" ? "amber" : undefined}>
+						{u.planLabel}
+					</Chip>
 				</div>
 				<CardDescription>
 					{u.name ? `${u.name} · ` : ""}
@@ -64,6 +67,14 @@ export default async function AdminUserPage({
 					<div>
 						<dt className="text-gray-10">Stored</dt>
 						<dd className="text-gray-12">{formatDuration(u.storedSeconds)}</dd>
+					</div>
+					<div>
+						<dt className="text-gray-10">Plan</dt>
+						<dd className="text-gray-12">{u.planLabel}</dd>
+					</div>
+					<div>
+						<dt className="text-gray-10">Archived videos</dt>
+						<dd className="text-gray-12">{formatNumber(u.archivedVideos)}</dd>
 					</div>
 				</dl>
 				{u.blocked && (
@@ -178,6 +189,8 @@ export default async function AdminUserPage({
 				email={u.email}
 				blocked={u.blocked}
 				proRevoked={u.proRevoked}
+				proOverride={u.proOverride}
+				archivedVideos={u.archivedVideos}
 				storageHoursOverride={u.storageHoursOverride}
 				recordingMinutesOverride={u.recordingMinutesOverride}
 				note={u.note}

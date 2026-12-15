@@ -414,6 +414,13 @@
       "when": 1793376630926,
       "tag": "0058_screencap_tool_file_name",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "5",
+      "when": 1797349848540,
+      "tag": "0059_screencap_pro_plan",
+      "breakpoints": true
     }
   ]
 }

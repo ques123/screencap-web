@@ -4,11 +4,22 @@ import {
 	agentApiKeys,
 	authApiKeys,
 	mcpOAuthTokens,
+	screencapArchivedVideos,
+	screencapRemovedVideos,
 	screencapUserAdmin,
 	users,
 	videos,
 } from "@cap/database/schema";
 import { and, desc, eq, isNull, like, or, sql } from "drizzle-orm";
+import {
+	countArchivedVideosForUsers,
+	restoreArchivedVideosForUser,
+} from "@/lib/screencap-archive";
+import {
+	getScreencapPlansForUsers,
+	type ScreencapPlanInfo,
+	type ScreencapPlanReason,
+} from "@/lib/screencap-plan";
 import { isAdminEmail } from "./access";
 import { logAdminAction, telegramAlert } from "./audit";
 import { appsForUsers, getUserClients } from "./clients";
@@ -22,10 +33,10 @@ import {
 } from "./sources";
 import type {
 	ActionInput,
-	SignupSource,
 	ActionResult,
 	AdminUserDetail,
 	AdminUserRow,
+	SignupSource,
 } from "./types";
 
 const REVOKED = "screencap_revoked";
@@ -91,6 +102,8 @@ function toRow(
 	r: UserSelectRow,
 	apps: string[] = [],
 	source: SignupSource = classifySignupSource(null),
+	planInfo?: ScreencapPlanInfo,
+	archivedVideos = 0,
 ): AdminUserRow {
 	return {
 		id: String(r.id),
@@ -104,7 +117,26 @@ function toRow(
 		proRevoked: r.stripeSubscriptionStatus === REVOKED,
 		apps,
 		source,
+		plan: planInfo?.plan ?? "pro",
+		planLabel: planInfo ? planLabel(planInfo) : "Pro (paid plan not launched)",
+		archivedVideos,
 	};
+}
+
+const PLAN_REASON_LABELS: Record<ScreencapPlanReason, string> = {
+	not_launched: "Pro (paid plan not launched)",
+	comp: "Pro (given by admin)",
+	forced_free: "Free (set by admin)",
+	subscribed: "Pro (paying)",
+	early_member: "Pro (early member)",
+	free: "Free",
+};
+
+export function planLabel(info: {
+	plan: "pro" | "free";
+	reason: ScreencapPlanReason;
+}): string {
+	return PLAN_REASON_LABELS[info.reason];
 }
 
 export async function listUsers(opts: {
@@ -137,9 +169,11 @@ export async function listUsers(opts: {
 			.where(where),
 	]);
 	const ids = rows.map((r) => String(r.id));
-	const [apps, sources] = await Promise.all([
+	const [apps, sources, plans, archived] = await Promise.all([
 		appsForUsers(ids),
 		sourcesForUsers(ids),
+		getScreencapPlansForUsers(ids),
+		countArchivedVideosForUsers(ids),
 	]);
 	return {
 		rows: rows.map((r) =>
@@ -147,6 +181,8 @@ export async function listUsers(opts: {
 				r as unknown as UserSelectRow,
 				apps.get(String(r.id)),
 				sources.get(String(r.id)),
+				plans.get(String(r.id)),
+				archived.get(String(r.id)) ?? 0,
 			),
 		),
 		total: tot?.n ?? 0,
@@ -168,12 +204,15 @@ export async function getUserDetail(
 		.from(screencapUserAdmin)
 		.where(eq(screencapUserAdmin.userId, userId as UserId))
 		.limit(1);
-	const [recent, settings, clients, source] = await Promise.all([
-		listRecordings({ ownerId: userId, limit: 50 }),
-		getSettings(),
-		getUserClients(userId),
-		getUserSource(userId),
-	]);
+	const [recent, settings, clients, source, plans, archived] =
+		await Promise.all([
+			listRecordings({ ownerId: userId, limit: 50 }),
+			getSettings(),
+			getUserClients(userId),
+			getUserSource(userId),
+			getScreencapPlansForUsers([userId]),
+			countArchivedVideosForUsers([userId]),
+		]);
 	const storageOverride = admin?.storageHoursOverride ?? null;
 	const recordingOverride = admin?.recordingMinutesOverride ?? null;
 	return {
@@ -183,7 +222,10 @@ export async function getUserDetail(
 				[c.label, c.version].filter(Boolean).join(" "),
 			),
 			source,
+			plans.get(userId),
+			archived.get(userId) ?? 0,
 		),
+		proOverride: admin?.proOverride ?? null,
 		blockedAt: admin?.blockedAt ?? null,
 		blockReason: admin?.blockReason ?? null,
 		storageHoursOverride: storageOverride,
@@ -378,6 +420,14 @@ export async function deleteAccount(
 			if (res.ok) removed += 1;
 			else failures.push(String(v.id));
 		}
+		// Archived (expired) videos are handled like live ones: moved into the removal table, so the
+		// nightly purge deletes their stored files after the same 7 day undo window.
+		try {
+			removed += await moveArchivedToRemoved(userId, user.email, a);
+		} catch (error) {
+			console.error("[screencap-admin] archived videos not moved", error);
+			failures.push("archived");
+		}
 		await applyBlock(userId, a.reason ?? "Account removed");
 		let notified = false;
 		if (a.notify && a.reason)
@@ -414,6 +464,89 @@ export async function deleteAccount(
 	} catch (error) {
 		console.error("[screencap-admin] deleteAccount failed", error);
 		return { ok: false, error: "Could not delete the account." };
+	}
+}
+
+/** Moves a user's archived videos into screencap_removed_videos (so the purge deletes their files). */
+async function moveArchivedToRemoved(
+	userId: string,
+	ownerEmail: string,
+	a: ActionInput,
+): Promise<number> {
+	const rows = await db()
+		.select()
+		.from(screencapArchivedVideos)
+		.where(eq(screencapArchivedVideos.ownerId, userId as UserId));
+	let moved = 0;
+	for (const row of rows) {
+		if (row.state === "archived") {
+			const now = new Date();
+			const values = {
+				videoId: row.videoId,
+				ownerId: row.ownerId,
+				ownerEmail,
+				title: row.title,
+				snapshot: row.snapshot,
+				state: "removed" as const,
+				reason: a.reason ?? null,
+				source: a.source ?? "own",
+				removedBy: a.adminEmail,
+				removedAt: now,
+				purgeAfter: new Date(now.getTime() + 7 * 24 * 3600 * 1000),
+				resolvedAt: null,
+			};
+			await db().transaction(async (tx) => {
+				await tx
+					.insert(screencapRemovedVideos)
+					.values(values)
+					.onDuplicateKeyUpdate({ set: values });
+				await tx
+					.delete(screencapArchivedVideos)
+					.where(eq(screencapArchivedVideos.videoId, row.videoId));
+			});
+			moved += 1;
+		} else {
+			// Restored: the live video was removed above, nothing left to keep.
+			await db()
+				.delete(screencapArchivedVideos)
+				.where(eq(screencapArchivedVideos.videoId, row.videoId));
+		}
+	}
+	return moved;
+}
+
+export async function setProOverride(
+	userId: string,
+	override: "pro" | "free" | null,
+	adminEmail: string,
+): Promise<ActionResult> {
+	try {
+		if (override !== null && override !== "pro" && override !== "free")
+			return { ok: false, error: "Unknown plan setting." };
+		const user = await findUser(userId);
+		if (!user) return { ok: false, error: "User not found." };
+		await upsertAdminRow(userId, { proOverride: override });
+		let restoreNote = "";
+		if (override === "pro") {
+			const r = await restoreArchivedVideosForUser(userId);
+			if (r.restored > 0 || r.failed > 0)
+				restoreNote = ` ${r.restored} archived video(s) restored${r.failed ? `, ${r.failed} could not be restored` : ""}.`;
+		}
+		await logAdminAction({
+			adminEmail,
+			action: "user.pro_override",
+			targetType: "user",
+			targetId: userId,
+			targetLabel: user.email,
+			details: { proOverride: override },
+		});
+		return {
+			ok: true,
+			message: `Plan set to ${override === "pro" ? "Pro (given by admin)" : override === "free" ? "Free (forced)" : "automatic"}.${restoreNote}`,
+		};
+	} catch (error) {
+		console.error("[screencap-admin] setProOverride failed", error);
+		return { ok: false, error: "Could not change the plan." };
 	}
 }
 

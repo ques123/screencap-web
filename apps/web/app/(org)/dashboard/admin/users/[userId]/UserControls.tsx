@@ -8,6 +8,7 @@ import { ConfirmDialog } from "../../_components/ConfirmDialog";
 import {
 	blockUserAction,
 	deleteAccountAction,
+	setProOverrideAction,
 	setProRevokedAction,
 	setUserOverridesAction,
 	signOutEverywhereAction,
@@ -26,6 +27,8 @@ export function UserControls({
 	email,
 	blocked,
 	proRevoked,
+	proOverride,
+	archivedVideos,
 	storageHoursOverride,
 	recordingMinutesOverride,
 	note,
@@ -35,6 +38,8 @@ export function UserControls({
 	email: string;
 	blocked: boolean;
 	proRevoked: boolean;
+	proOverride: "pro" | "free" | null;
+	archivedVideos: number;
 	storageHoursOverride: number | null;
 	recordingMinutesOverride: number | null;
 	note: string | null;
@@ -174,6 +179,37 @@ export function UserControls({
 					>
 						{proRevoked ? "Give Pro back" : "Revoke Pro"}
 					</Button>
+				</div>
+			</Card>
+
+			<Card className="space-y-4">
+				<div className="space-y-1">
+					<CardTitle>Paid plan</CardTitle>
+					<CardDescription>
+						Automatic follows the rules: early members and paying users are Pro.
+						Give Pro keeps this user on Pro and restores their {archivedVideos}{" "}
+						archived video(s). Force free treats them as free even if they pay.
+					</CardDescription>
+				</div>
+				<div className="flex flex-wrap gap-2">
+					{(
+						[
+							["Automatic", null],
+							["Give Pro", "pro"],
+							["Force free", "free"],
+						] as const
+					).map(([label, value]) => (
+						<Button
+							key={label}
+							type="button"
+							size="sm"
+							variant={proOverride === value ? "dark" : "outline"}
+							disabled={pending || proOverride === value}
+							onClick={() => run(() => setProOverrideAction(userId, value))}
+						>
+							{label}
+						</Button>
+					))}
 				</div>
 			</Card>
 

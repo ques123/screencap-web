@@ -11,6 +11,7 @@ import {
 	resolveOpenReportsForVideo,
 	resolveReport,
 	restoreRecording,
+	setProOverride,
 	setProRevoked,
 	setRecordingPublic,
 	setUserOverrides,
@@ -193,6 +194,16 @@ export async function setProRevokedAction(
 ): Promise<ActionResult> {
 	const admin = await requireAdmin();
 	const result = await setProRevoked(userId, revoked, admin.email);
+	refresh(`/users/${userId}`);
+	return result;
+}
+
+export async function setProOverrideAction(
+	userId: string,
+	override: "pro" | "free" | null,
+): Promise<ActionResult> {
+	const admin = await requireAdmin();
+	const result = await setProOverride(userId, override, admin.email);
 	refresh(`/users/${userId}`);
 	return result;
 }

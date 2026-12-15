@@ -62,6 +62,12 @@ export function SettingsForm({
 	const [maxHours, setMaxHours] = useState(
 		settings.maxStorageHours?.toString() ?? "",
 	);
+	const [launchAt, setLaunchAt] = useState(
+		settings.proLaunchAt ? settings.proLaunchAt.slice(0, 16) : "",
+	);
+	const [retention, setRetention] = useState(
+		String(settings.freeRetentionDays),
+	);
 	const id = useId();
 
 	const num = (v: string): number | null | "bad" => {
@@ -78,8 +84,22 @@ export function SettingsForm({
 			toast.error("Limits must be numbers above 0, or empty for no limit.");
 			return;
 		}
+		const days = Number(retention.trim());
+		if (!Number.isInteger(days) || days < 1) {
+			toast.error(
+				"Days a free-plan video stays available must be a whole number, 1 or more.",
+			);
+			return;
+		}
+		const launch = launchAt.trim() ? new Date(`${launchAt.trim()}:00Z`) : null;
+		if (launch && Number.isNaN(launch.getTime())) {
+			toast.error("The launch date and time is not valid.");
+			return;
+		}
 		start(async () => {
 			const r = await updateSettingsAction({
+				proLaunchAt: launch ? launch.toISOString() : null,
+				freeRetentionDays: days,
 				signupMode: mode,
 				allowedDomains: list(domains),
 				blockedEmails: list(blockedEmails),
@@ -245,6 +265,37 @@ export function SettingsForm({
 							placeholder="No limit"
 							value={maxHours}
 							onChange={(e) => setMaxHours(e.target.value)}
+						/>
+					</div>
+				</div>
+				<div className="grid gap-4 sm:grid-cols-2">
+					<div className="space-y-1">
+						<div className="flex gap-2 items-center">
+							<label htmlFor={`${id}-launch`} className="text-sm text-gray-11">
+								Paid plan launch date and time (UTC). Empty = paid plan off,
+								nothing expires.
+							</label>
+							<Source value={sources.proLaunchAt} />
+						</div>
+						<Input
+							id={`${id}-launch`}
+							type="datetime-local"
+							value={launchAt}
+							onChange={(e) => setLaunchAt(e.target.value)}
+						/>
+					</div>
+					<div className="space-y-1">
+						<div className="flex gap-2 items-center">
+							<label htmlFor={`${id}-ret`} className="text-sm text-gray-11">
+								Days a free-plan video stays available
+							</label>
+							<Source value={sources.freeRetentionDays} />
+						</div>
+						<Input
+							id={`${id}-ret`}
+							inputMode="numeric"
+							value={retention}
+							onChange={(e) => setRetention(e.target.value)}
 						/>
 					</div>
 				</div>
