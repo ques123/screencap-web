@@ -131,6 +131,8 @@ async function run(
 		await deps.sendEmail({
 			to: owner.email,
 			videoName: archived.title ?? "",
+			recordedAt: archived.recordedAt,
+			expiredAt: archived.archivedAt,
 			retentionDays: await deps.getRetentionDays(),
 		});
 	} catch (error) {

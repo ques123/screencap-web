@@ -64,12 +64,12 @@ const manageUrl = () =>
 
 export async function sendExpiryWarningEmail(input: {
 	to: string;
-	videos: { id: string; name: string }[];
+	videos: { id: string; name: string; createdAt: Date }[];
 	retentionDays: number;
 }): Promise<boolean> {
 	return sendChecked(
 		input.to,
-		screencapExpiryWarningSubject(input.videos.length),
+		screencapExpiryWarningSubject(input.videos.length, input.videos[0]?.name),
 		createElement(ScreencapExpiryWarning, {
 			email: input.to,
 			videos: input.videos,
@@ -83,6 +83,9 @@ export async function sendExpiryWarningEmail(input: {
 export async function sendExpiredViewEmail(input: {
 	to: string;
 	videoName: string;
+	/** When the video was recorded and when it expired, for the dates in the email. */
+	recordedAt?: Date | null;
+	expiredAt?: Date | null;
 	retentionDays: number;
 }): Promise<boolean> {
 	return sendChecked(
@@ -91,6 +94,8 @@ export async function sendExpiredViewEmail(input: {
 		createElement(ScreencapExpiredView, {
 			email: input.to,
 			videoName: input.videoName,
+			recordedAt: input.recordedAt,
+			expiredAt: input.expiredAt,
 			retentionDays: input.retentionDays,
 			webUrl: serverEnv().WEB_URL,
 			manageNotificationsUrl: manageUrl(),

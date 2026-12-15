@@ -53,7 +53,7 @@ export type ExpiryDeps = {
 	archiveVideo: (id: string) => Promise<{ ok: boolean; reason?: string }>;
 	sendWarningEmail: (input: {
 		to: string;
-		videos: { id: string; name: string }[];
+		videos: { id: string; name: string; createdAt: Date }[];
 		retentionDays: number;
 	}) => Promise<boolean>;
 	/** Distinct owners with at least one video created before `before`. */
@@ -280,7 +280,11 @@ export async function runExpiry(
 			if (usable) {
 				const ok = await deps.sendWarningEmail({
 					to: to.trim(),
-					videos: list.map((r) => ({ id: r.videoId, name: r.name })),
+					videos: list.map((r) => ({
+						id: r.videoId,
+						name: r.name,
+						createdAt: r.createdAt,
+					})),
 					retentionDays,
 				});
 				if (!ok) {

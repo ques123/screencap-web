@@ -205,6 +205,7 @@ export async function getArchivedVideo(videoId: string): Promise<{
 	ownerId: string;
 	title: string | null;
 	archivedAt: Date;
+	recordedAt: Date | null;
 	state: string;
 } | null> {
 	const [row] = await db()
@@ -213,6 +214,7 @@ export async function getArchivedVideo(videoId: string): Promise<{
 			ownerId: screencapArchivedVideos.ownerId,
 			title: screencapArchivedVideos.title,
 			archivedAt: screencapArchivedVideos.archivedAt,
+			recordedAt: screencapArchivedVideos.recordedAt,
 			state: screencapArchivedVideos.state,
 		})
 		.from(screencapArchivedVideos)
@@ -229,6 +231,7 @@ export async function getArchivedVideo(videoId: string): Promise<{
 		ownerId: String(row.ownerId),
 		title: row.title,
 		archivedAt: row.archivedAt,
+		recordedAt: row.recordedAt ?? null,
 		state: row.state,
 	};
 }

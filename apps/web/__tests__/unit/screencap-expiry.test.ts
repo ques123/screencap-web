@@ -171,6 +171,21 @@ describe("runExpiry", () => {
 		]);
 	});
 
+	it("passes each video's createdAt and the retention days to the email", async () => {
+		const s = setup({
+			videos: [vid("a", "u1", 13.5), vid("b", "u1", 13.8)],
+		});
+		await runExpiry({ now: NOW }, s.deps);
+		expect(s.deps.sendWarningEmail).toHaveBeenCalledWith({
+			to: "u1@example.com",
+			videos: [
+				{ id: "a", name: "Video a", createdAt: ago(13.5 * DAY) },
+				{ id: "b", name: "Video b", createdAt: ago(13.8 * DAY) },
+			],
+			retentionDays: 14,
+		});
+	});
+
 	it("records no warning when the email fails", async () => {
 		const s = setup({ sendOk: false, videos: [vid("a", "u1", 13.5)] });
 		const r = await runExpiry({ now: NOW }, s.deps);

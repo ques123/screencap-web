@@ -37,7 +37,8 @@ function setup(over?: Partial<ExpiredViewDeps>, owner = { pause: false }) {
 			videoId: "v1",
 			ownerId: "owner",
 			title: "My demo",
-			archivedAt: new Date(),
+			archivedAt: new Date("2026-12-15T10:00:00Z"),
+			recordedAt: new Date("2026-12-01T09:00:00Z"),
 			state: "archived",
 		}),
 		getUser: async (id) =>
@@ -81,6 +82,8 @@ describe("notifyOwnerOfExpiredView", () => {
 		expect(s.sendEmail).toHaveBeenCalledWith({
 			to: "owner@example.com",
 			videoName: "My demo",
+			recordedAt: new Date("2026-12-01T09:00:00Z"),
+			expiredAt: new Date("2026-12-15T10:00:00Z"),
 			retentionDays: 14,
 		});
 	});
