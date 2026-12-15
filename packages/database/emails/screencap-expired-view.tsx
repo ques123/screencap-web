@@ -1,6 +1,7 @@
 import { Body, Head, Html, Preview } from "@react-email/components";
 import {
 	BODY_FONT,
+	brandFontCss,
 	type DateInput,
 	DayStrip,
 	EmailFooter,
@@ -69,7 +70,9 @@ export function ScreencapExpiredView({
 
 	return (
 		<Html>
-			<Head />
+			<Head>
+				<style>{brandFontCss(webUrl)}</style>
+			</Head>
 			<Preview>{subject}</Preview>
 			<Body style={{ margin: 0, padding: 0, backgroundColor: KIT.bg }}>
 				<EmailShell webUrl={webUrl}>

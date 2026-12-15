@@ -60,8 +60,9 @@ describe("expiry warning email", () => {
 		expect(text).not.toContain("Expires tomorrow");
 		expect(text).not.toMatch(/disable|turn off/i);
 		expect(html).not.toContain("/dashboard/settings/notifications");
-		expect(html).toContain(`src="${WEB}/screencap/email-peaks.jpg"`);
-		expect(html).toMatch(/<img[^>]*alt=""/);
+		expect(html).toContain(`src="${WEB}/screencap/email-header.jpg"`);
+		expect(html).toMatch(/<img[^>]*alt="Screencap"/);
+		expect(html).toContain("BricolageGrotesque-Variable.woff2");
 		expect(html.match(/<td[^>]*height="16"/g)).toHaveLength(14);
 		expect((html.match(/background-color:#FF4A2E/g) ?? []).length).toBe(1);
 	});

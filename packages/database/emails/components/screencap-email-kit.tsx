@@ -1,4 +1,3 @@
-import { CAP_LOGO_URL } from "@cap/utils";
 import { Img } from "@react-email/components";
 import type { ReactNode } from "react";
 
@@ -20,6 +19,10 @@ export const KIT = {
 	rec: "#FF4A2E",
 	sun: "#FFD84D",
 };
+
+/** Loads the brand heading font in mail clients that allow web fonts (Apple Mail, iOS Mail); others use the fallbacks. */
+export const brandFontCss = (webUrl: string) =>
+	`@font-face{font-family:'Bricolage Grotesque';font-style:normal;font-weight:200 800;font-display:swap;src:url('${webUrl}/fonts/BricolageGrotesque-Variable.woff2') format('woff2');}`;
 
 export const DISPLAY_FONT =
 	"'Bricolage Grotesque','Arial Black',Arial,Helvetica,sans-serif";
@@ -142,10 +145,10 @@ export function EmailShell({
 											overflow: "hidden",
 										}}
 									>
-										{/* Decoration only: the email reads the same without it. */}
+										{/* The header picture carries the logo; with pictures off the alt text reads "Screencap". */}
 										<Img
-											src={`${webUrl}/screencap/email-peaks.jpg`}
-											alt=""
+											src={`${webUrl}/screencap/email-header.jpg`}
+											alt="Screencap"
 											width={594}
 											height={104}
 											style={{
@@ -169,38 +172,6 @@ export function EmailShell({
 											lineHeight: "24px",
 										}}
 									>
-										<table
-											role="presentation"
-											cellPadding={0}
-											cellSpacing={0}
-											border={0}
-											style={{ marginBottom: "18px" }}
-										>
-											<tbody>
-												<tr>
-													<td style={{ paddingRight: "10px" }}>
-														<Img
-															src={CAP_LOGO_URL}
-															width={36}
-															height={36}
-															alt="Screencap"
-															style={{ display: "block", border: 0 }}
-														/>
-													</td>
-													<td
-														style={{
-															fontFamily: DISPLAY_FONT,
-															fontWeight: 800,
-															fontSize: "22px",
-															letterSpacing: "-0.5px",
-															color: KIT.navy,
-														}}
-													>
-														screencap
-													</td>
-												</tr>
-											</tbody>
-										</table>
 										{children}
 									</td>
 								</tr>

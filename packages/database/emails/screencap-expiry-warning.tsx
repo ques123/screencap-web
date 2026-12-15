@@ -2,6 +2,7 @@ import { Body, Head, Html, Preview } from "@react-email/components";
 import {
 	addDays,
 	BODY_FONT,
+	brandFontCss,
 	type DateInput,
 	DayStrip,
 	DISPLAY_FONT,
@@ -93,7 +94,9 @@ export function ScreencapExpiryWarning({
 
 	return (
 		<Html>
-			<Head />
+			<Head>
+				<style>{brandFontCss(webUrl)}</style>
+			</Head>
 			<Preview>{subject}</Preview>
 			<Body style={{ margin: 0, padding: 0, backgroundColor: KIT.bg }}>
 				<EmailShell webUrl={webUrl}>
