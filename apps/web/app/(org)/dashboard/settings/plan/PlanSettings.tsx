@@ -107,7 +107,7 @@ export function PlanSettings({
 						</div>
 						<p className="sc-plan-sub">Billed monthly on Stripe</p>
 						<div className="sc-plan-motif">
-							<ProBar />
+							<ProBar days={retentionDays} />
 						</div>
 						<ul className="sc-plan-list">
 							<li>Everything in Free</li>
@@ -166,7 +166,7 @@ export function PlanSettings({
 				</div>
 				{sub && <p className="sc-plan-sub">{sub}</p>}
 				<div className="sc-plan-motif">
-					<ProBar />
+					<ProBar days={retentionDays} />
 				</div>
 				<ul className="sc-plan-list">
 					<li>Everything in Free</li>

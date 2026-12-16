@@ -116,7 +116,7 @@ export function ExpiredVideoView({
 						</div>
 						<span className="sc-xp-cmp-lab">Pro</span>
 						<div>
-							<ProBar />
+							<ProBar days={retentionDays} big />
 							<div className="sc-xp-cmp-pro">On Pro, videos do not expire.</div>
 						</div>
 					</div>

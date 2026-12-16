@@ -18,23 +18,44 @@ export function PlanStrip({
 	);
 }
 
-export function ProBar() {
+/**
+ * The Pro row: the same blocks as the Free strip, all kept, with a tick on the last one where the
+ * Free strip has its red "expired" block. Pass the same `days` and `big` as the strip beside it so
+ * the two rows line up block for block.
+ */
+export function ProBar({
+	days = 14,
+	big = false,
+}: {
+	days?: number;
+	big?: boolean;
+}) {
+	const count = Math.min(Math.max(Math.round(days) || 14, 2), 31);
 	return (
-		<div className="sc-probar" aria-hidden>
-			{/* biome-ignore lint/a11y/noSvgWithoutTitle: decorative */}
-			<svg viewBox="0 0 300 24" preserveAspectRatio="none">
-				<rect
-					x="1.5"
-					y="3.5"
-					width="262"
-					height="17"
-					rx="8.5"
-					fill="#1E66B8"
-					stroke="#0B2440"
-					strokeWidth="2.5"
-				/>
-				<path d="M262 1.5 L297 12 L262 22.5 Z" fill="#0B2440" />
-			</svg>
+		<div
+			className={
+				big ? "sc-strip sc-strip--pro sc-strip--big" : "sc-strip sc-strip--pro"
+			}
+			aria-hidden
+		>
+			{Array.from({ length: count }, (_, i) => (
+				// biome-ignore lint/suspicious/noArrayIndexKey: static decoration
+				<i key={i}>
+					{i === count - 1 && (
+						// biome-ignore lint/a11y/noSvgWithoutTitle: decorative
+						<svg viewBox="0 0 20 20">
+							<path
+								d="M5 10.5 L8.6 14 L15 6.5"
+								fill="none"
+								stroke="#fff"
+								strokeWidth="2.6"
+								strokeLinecap="round"
+								strokeLinejoin="round"
+							/>
+						</svg>
+					)}
+				</i>
+			))}
 		</div>
 	);
 }
