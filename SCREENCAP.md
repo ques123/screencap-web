@@ -205,7 +205,8 @@ recordings and about 25 other gates) for everyone.
 - **Billing safeguards (2026-12-16).** Checkout: clicks by one user within 10 minutes share one Stripe
   session (idempotency key), and each new session expires the customer's older open ones, so two tabs cannot buy
   two subscriptions. If two live subscriptions still appear, the sync keeps one (the oldest that renews), cancels
-  the rest and sends a Telegram alert to refund the extra payment by hand (the key has no refund permission).
+  the rest and writes a `billing.duplicate_subscription` entry to the admin audit log (panel Log tab, CSV) naming
+  the payment to refund by hand (the key has no refund permission). Nothing is sent anywhere.
   Blocking a paying user sets their subscription to end at the period already paid for. Giving Pro or forcing Free
   is refused while a paid subscription renews. Never change `SCREENCAP_STRIPE_PRICE_ID` while subscribers exist:
   only subscriptions on that exact price count as Pro, so everyone on the old price would drop to Free.

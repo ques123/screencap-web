@@ -156,10 +156,10 @@ describe("syncScreencapSubscription", () => {
 		expect(mocks.set).not.toHaveBeenCalled();
 	});
 
-	it("keeps the oldest live subscription, cancels the extra and alerts the admin", async () => {
+	it("keeps the oldest live subscription, cancels the extra and records the refund in the audit log", async () => {
 		const err = vi.spyOn(console, "error").mockImplementation(() => {});
 		const cancel = vi.fn().mockResolvedValue({});
-		const alert = vi.fn().mockResolvedValue(undefined);
+		const record = vi.fn().mockResolvedValue(undefined);
 		mocks.rows = [[{ stripeCustomerId: "cus_1" }]];
 		mocks.list.mockResolvedValue({
 			data: [
@@ -170,19 +170,27 @@ describe("syncScreencapSubscription", () => {
 		mocks.plan.mockResolvedValue({ plan: "pro", reason: "subscribed" });
 		await syncScreencapSubscription("user_1", {
 			stripe: { subscriptions: { list: mocks.list, cancel } } as never,
-			alert,
+			record,
 		});
 		expect(mocks.set).toHaveBeenCalledWith(
 			expect.objectContaining({ stripeSubscriptionId: "sub_a" }),
 		);
 		expect(cancel).toHaveBeenCalledTimes(1);
 		expect(cancel).toHaveBeenCalledWith("sub_b");
-		expect(alert).toHaveBeenCalledTimes(1);
-		const text = String(alert.mock.calls[0]?.[0]);
-		expect(text).toContain("user_1");
-		expect(text).toContain("Kept sub_a");
-		expect(text).toContain("Cancelled sub_b");
-		expect(text).toContain("refund");
+		expect(record).toHaveBeenCalledTimes(1);
+		const entry = record.mock.calls[0]?.[0];
+		expect(entry).toMatchObject({
+			action: "billing.duplicate_subscription",
+			targetType: "user",
+			targetId: "user_1",
+			details: {
+				kept: "sub_a",
+				cancelled: ["sub_b"],
+				cancelFailed: [],
+				refundNeeded: ["sub_b"],
+			},
+		});
+		expect(String(entry?.reason)).toContain("Refund by hand in Stripe");
 		err.mockRestore();
 	});
 
@@ -199,7 +207,7 @@ describe("syncScreencapSubscription", () => {
 		mocks.plan.mockResolvedValue({ plan: "pro", reason: "subscribed" });
 		await syncScreencapSubscription("user_1", {
 			stripe: { subscriptions: { list: mocks.list, cancel } } as never,
-			alert: vi.fn().mockResolvedValue(undefined),
+			record: vi.fn().mockResolvedValue(undefined),
 		});
 		expect(mocks.set).toHaveBeenCalledWith(
 			expect.objectContaining({ stripeSubscriptionId: "sub_new" }),
@@ -207,10 +215,10 @@ describe("syncScreencapSubscription", () => {
 		expect(cancel).toHaveBeenCalledWith("sub_old");
 	});
 
-	it("tells the admin when an extra subscription could not be cancelled", async () => {
+	it("records a manual cancel and refund when the automatic cancel fails", async () => {
 		vi.spyOn(console, "error").mockImplementation(() => {});
 		const cancel = vi.fn().mockRejectedValue(new Error("no permission"));
-		const alert = vi.fn().mockResolvedValue(undefined);
+		const record = vi.fn().mockResolvedValue(undefined);
 		mocks.rows = [[{ stripeCustomerId: "cus_1" }]];
 		mocks.list.mockResolvedValue({
 			data: [
@@ -221,28 +229,35 @@ describe("syncScreencapSubscription", () => {
 		mocks.plan.mockResolvedValue({ plan: "pro", reason: "subscribed" });
 		await syncScreencapSubscription("user_1", {
 			stripe: { subscriptions: { list: mocks.list, cancel } } as never,
-			alert,
+			record,
 		});
-		expect(String(alert.mock.calls[0]?.[0])).toContain(
-			"Could NOT cancel sub_b",
+		expect(record.mock.calls[0]?.[0]).toMatchObject({
+			details: {
+				cancelled: [],
+				cancelFailed: ["sub_b"],
+				refundNeeded: ["sub_b"],
+			},
+		});
+		expect(String(record.mock.calls[0]?.[0]?.reason)).toContain(
+			"Cancel AND refund by hand",
 		);
 		expect(mocks.set).toHaveBeenCalledWith(
 			expect.objectContaining({ stripeSubscriptionId: "sub_a" }),
 		);
 	});
 
-	it("does not cancel or alert for a single subscription", async () => {
+	it("does not cancel or record anything for a single subscription", async () => {
 		const cancel = vi.fn();
-		const alert = vi.fn();
+		const record = vi.fn();
 		mocks.rows = [[{ stripeCustomerId: "cus_1" }]];
 		mocks.list.mockResolvedValue({ data: [sub()] });
 		mocks.plan.mockResolvedValue({ plan: "pro", reason: "subscribed" });
 		await syncScreencapSubscription("user_1", {
 			stripe: { subscriptions: { list: mocks.list, cancel } } as never,
-			alert,
+			record,
 		});
 		expect(cancel).not.toHaveBeenCalled();
-		expect(alert).not.toHaveBeenCalled();
+		expect(record).not.toHaveBeenCalled();
 	});
 
 	it("clears the user's expiry warnings when the plan is Pro", async () => {
@@ -251,5 +266,33 @@ describe("syncScreencapSubscription", () => {
 		mocks.plan.mockResolvedValue({ plan: "pro", reason: "subscribed" });
 		await syncScreencapSubscription("user_1", { stripe });
 		expect(mocks.clearWarnings).toHaveBeenCalledWith("user_1");
+	});
+
+	it("never touches a subscription on another price or one that has already ended", async () => {
+		const cancel = vi.fn();
+		const record = vi.fn();
+		mocks.rows = [[{ stripeCustomerId: "cus_1" }]];
+		mocks.list.mockResolvedValue({
+			data: [
+				sub({ id: "sub_ours", created: 100 }),
+				sub({
+					id: "sub_other_product",
+					created: 200,
+					items: { data: [{ price: { id: "price_someone_else" } }] },
+				}),
+				sub({ id: "sub_ours_ended", created: 50, status: "canceled" }),
+				sub({ id: "sub_ours_unpaid", created: 60, status: "unpaid" }),
+			],
+		});
+		mocks.plan.mockResolvedValue({ plan: "pro", reason: "subscribed" });
+		await syncScreencapSubscription("user_1", {
+			stripe: { subscriptions: { list: mocks.list, cancel } } as never,
+			record,
+		});
+		expect(cancel).not.toHaveBeenCalled();
+		expect(record).not.toHaveBeenCalled();
+		expect(mocks.set).toHaveBeenCalledWith(
+			expect.objectContaining({ stripeSubscriptionId: "sub_ours" }),
+		);
 	});
 });

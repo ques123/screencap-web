@@ -4,7 +4,7 @@ import { screencapSubscriptions, type users } from "@cap/database/schema";
 import { serverEnv } from "@cap/env";
 import { eq } from "drizzle-orm";
 import Stripe from "stripe";
-import { telegramAlert } from "@/lib/screencap-admin/audit";
+import { logAdminAction } from "@/lib/screencap-admin/audit";
 import {
 	clearExpiryWarningsForUser,
 	restoreArchivedVideosForUser,
@@ -77,7 +77,10 @@ export async function storeScreencapCustomerId(
  */
 export async function syncScreencapSubscription(
 	userId: string,
-	opts?: { stripe?: Stripe; alert?: (text: string) => Promise<void> },
+	opts?: {
+		stripe?: Stripe;
+		record?: typeof logAdminAction;
+	},
 ): Promise<{ status: string | null }> {
 	const priceId = screencapPriceId();
 	if (!priceId) return { status: null };
@@ -114,8 +117,10 @@ export async function syncScreencapSubscription(
 		)
 		.sort((a, b) => a.created - b.created);
 	// Two live subscriptions on our price means the user paid twice (e.g. two checkouts finished at
-	// once). Keep one (the oldest that is not already set to end), cancel the rest now so they are never
-	// charged again, and alert the admin to refund the extra first payment by hand.
+	// once). Keep one (the oldest that is not already set to end) and cancel the rest now so they are
+	// never charged again. The refund of the extra first payment is manual (the key cannot refund), so it
+	// is recorded in the admin audit log (panel Log tab, CSV export), where it stays until handled. Nothing
+	// is sent anywhere.
 	const keep =
 		liveOnPrice.find((s) => !s.cancel_at_period_end) ?? liveOnPrice[0];
 	if (keep && liveOnPrice.length > 1) {
@@ -135,9 +140,33 @@ export async function syncScreencapSubscription(
 				failed.push(extra.id);
 			}
 		}
-		const note = `Screencap billing: user ${userId} had ${liveOnPrice.length} Pro subscriptions at once. Kept ${keep.id}.${cancelled.length ? ` Cancelled ${cancelled.join(", ")}: refund its first payment by hand in Stripe.` : ""}${failed.length ? ` Could NOT cancel ${failed.join(", ")}: cancel and refund by hand.` : ""}`;
-		console.error(`[screencap-stripe] ${note}`);
-		await (opts?.alert ?? telegramAlert)(note);
+		const todo = [
+			cancelled.length
+				? `Refund by hand in Stripe the first payment of ${cancelled.join(", ")} (cancelled automatically).`
+				: "",
+			failed.length
+				? `Cancel AND refund by hand in Stripe: ${failed.join(", ")} (automatic cancel failed).`
+				: "",
+		]
+			.filter(Boolean)
+			.join(" ");
+		console.error(
+			`[screencap-stripe] user ${userId}: ${liveOnPrice.length} live subscriptions, kept ${keep.id}. ${todo}`,
+		);
+		await (opts?.record ?? logAdminAction)({
+			adminEmail: "system (billing)",
+			action: "billing.duplicate_subscription",
+			targetType: "user",
+			targetId: userId,
+			targetLabel: `Duplicate Pro subscription: refund needed (kept ${keep.id})`,
+			reason: todo,
+			details: {
+				kept: keep.id,
+				cancelled,
+				cancelFailed: failed,
+				refundNeeded: [...cancelled, ...failed],
+			},
+		});
 	}
 	const mirrored = keep ?? sub;
 
