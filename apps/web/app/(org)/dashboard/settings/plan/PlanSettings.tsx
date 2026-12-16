@@ -1,6 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { Button, Card, CardDescription, CardTitle } from "@cap/ui";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { useDashboardContext } from "@/app/(org)/dashboard/Contexts";
 import { PlanStrip, ProBar } from "@/components/screencap/PlanMarks";
 import "@/app/screencap-plan-pages.css";
 
@@ -13,6 +17,8 @@ type Props = {
 	canPay: boolean;
 	/** Number of this user's videos that expire within the next 3 days. */
 	expiringSoon: number;
+	/** True on the first view after a successful checkout (?upgraded=1 and now subscribed). */
+	justUpgraded?: boolean;
 };
 
 function formatDate(iso: string | null) {
@@ -33,9 +39,41 @@ export function PlanSettings({
 	cancelAtPeriodEnd,
 	canPay,
 	expiringSoon,
+	justUpgraded = false,
 }: Props) {
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+
+	// The sidebar and the rest of the dashboard get the plan from the layout, which is rendered
+	// alongside this page and so can still hold the plan from before Stripe was read (straight after
+	// paying, or after cancelling in the billing portal). When they disagree with this page, reload
+	// the layout data once so the whole dashboard shows the same plan.
+	const router = useRouter();
+	const { user } = useDashboardContext();
+	const refreshed = useRef(false);
+	const shellPlan = user?.screencapPlan;
+	const shellReason = shellPlan?.reason;
+	const shellStatus = shellPlan?.subscription?.status ?? null;
+	const shellCancel = shellPlan?.subscription?.cancelAtPeriodEnd ?? false;
+	useEffect(() => {
+		if (refreshed.current || !shellReason) return;
+		const paying = reason === "subscribed";
+		const stale =
+			shellReason !== reason ||
+			(paying && (shellStatus !== status || shellCancel !== cancelAtPeriodEnd));
+		if (stale) {
+			refreshed.current = true;
+			router.refresh();
+		}
+	}, [
+		router,
+		reason,
+		status,
+		cancelAtPeriodEnd,
+		shellReason,
+		shellStatus,
+		shellCancel,
+	]);
 
 	async function go(path: string) {
 		setBusy(true);
@@ -134,92 +172,109 @@ export function PlanSettings({
 		);
 	}
 
-	// Pro states: one centred card.
+	if (justUpgraded) {
+		return (
+			<div className="sc-plan-sky">
+				<section className="sc-sticker sc-plan-confirm">
+					<span className="sc-tag sc-plan-confirm-tag">Payment received</span>
+					<h1 className="sc-plan-confirm-h1">You're on Pro!</h1>
+					<p className="sc-plan-confirm-lead">Your videos do not expire.</p>
+					<div className="sc-plan-confirm-bar">
+						<ProBar days={retentionDays} />
+					</div>
+					<p className="sc-plan-confirm-money">
+						<span>$5 a month.</span>
+						{date && (
+							<>
+								{" "}
+								<span>Renews on {date}.</span>
+							</>
+						)}{" "}
+						<span>Cancel any time.</span>
+					</p>
+					<div className="sc-plan-confirm-acts">
+						<Link
+							href="/dashboard/caps"
+							className="sc-btn sc-btn--dark sc-btn--lg"
+						>
+							<span className="sc-rd" />
+							Go to my recordings
+						</Link>
+						<button
+							type="button"
+							className="sc-plan-confirm-link"
+							disabled={busy}
+							onClick={() => go("/api/screencap/billing/portal")}
+						>
+							Manage billing
+						</button>
+					</div>
+					{errorLine}
+				</section>
+			</div>
+		);
+	}
+
+	// Already on Pro, any later visit: the ordinary settings look.
 	const pastDue = reason === "subscribed" && status === "past_due";
 	const cancelling =
 		reason === "subscribed" && !pastDue && cancelAtPeriodEnd && !!date;
-	const free = reason !== "subscribed";
-	let sub: string;
-	if (free)
-		sub =
-			reason === "early_member"
-				? "Early member. You joined before the paid plan started, so Pro is free for you."
-				: "Pro is included with your account.";
+	let lines: string[];
+	if (reason === "early_member")
+		lines = [
+			"You joined before the paid plan started, so Pro is free for you. Your videos do not expire.",
+		];
+	else if (reason !== "subscribed")
+		lines = ["Pro is included with your account. Your videos do not expire."];
+	else if (pastDue) lines = [];
 	else if (cancelling)
-		sub = `Pro ends on ${date}. After that you are on the free plan, where videos are available for ${retentionDays} days.`;
-	else sub = date ? `Renews on ${date}` : "";
+		lines = [
+			`Ends on ${date}. After that your account moves to the free plan, where videos expire ${retentionDays} days after recording.`,
+		];
+	else
+		lines = [
+			"Your videos do not expire.",
+			date ? `$5 a month. Renews on ${date}.` : "$5 a month.",
+		];
 
 	return (
-		<div className="sc-plan-sky">
-			<section className="sc-sticker sc-plan-card sc-plan-card--solo sc-plan-card--pro">
-				<span className="sc-tag sc-tag--tilt">Your plan</span>
-				<h2 className="sc-plan-name">Pro</h2>
-				{pastDue && (
-					<p className="sc-plan-alert sc-plan-alert--top">
-						We could not take your last payment. Update your card to stay on
-						Pro.
-					</p>
-				)}
-				<div className="sc-plan-price">
-					<b>{free ? "$0" : "$5"}</b>
-					{!free && <span>a month</span>}
+		<div className="flex flex-col gap-6">
+			<Card className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+				<div className="space-y-1">
+					<CardTitle>You're on Pro</CardTitle>
+					{pastDue && (
+						<p
+							role="alert"
+							className="px-3 py-2 mt-2 text-sm rounded-lg border bg-amber-2 border-amber-4 text-amber-11"
+						>
+							Your last payment failed. Update your card to stay on Pro.
+						</p>
+					)}
+					{lines.map((l) => (
+						<CardDescription key={l}>{l}</CardDescription>
+					))}
+					{reason === "subscribed" && !pastDue && !cancelling && (
+						<p className="text-xs text-gray-10">Cancel any time.</p>
+					)}
 				</div>
-				{sub && <p className="sc-plan-sub">{sub}</p>}
-				<div className="sc-plan-motif">
-					<ProBar days={retentionDays} />
-				</div>
-				<ul className="sc-plan-list">
-					<li>Everything in Free</li>
-					<li>Videos do not expire</li>
-				</ul>
 				{reason === "subscribed" && (
-					<div className="sc-plan-foot">
-						{pastDue ? (
-							<>
-								<button
-									type="button"
-									className="sc-btn sc-btn--dark sc-btn--lg"
-									disabled={busy}
-									onClick={() => go("/api/screencap/billing/portal")}
-								>
-									<span className="sc-rd" />
-									Update your card
-								</button>
-								<span className="sc-plan-foot-note">Opens Stripe.</span>
-							</>
-						) : cancelling ? (
-							<>
-								<button
-									type="button"
-									className="sc-btn sc-btn--dark sc-btn--lg"
-									disabled={busy}
-									onClick={() => go("/api/screencap/billing/portal")}
-								>
-									<span className="sc-rd" />
-									Keep Pro
-								</button>
-								<span className="sc-plan-foot-note">
-									$5 a month. Cancel any time.
-								</span>
-							</>
-						) : (
-							<>
-								<button
-									type="button"
-									className="sc-btn sc-btn--lg"
-									disabled={busy}
-									onClick={() => go("/api/screencap/billing/portal")}
-								>
-									<span className="sc-rd" />
-									Manage billing
-								</button>
-								<span className="sc-plan-foot-note">Cancel any time.</span>
-							</>
-						)}
-					</div>
+					<Button
+						type="button"
+						size="sm"
+						variant="gray"
+						spinner={busy}
+						disabled={busy}
+						onClick={() => go("/api/screencap/billing/portal")}
+					>
+						{pastDue ? "Update your card" : "Manage billing"}
+					</Button>
 				)}
-				{errorLine}
-			</section>
+			</Card>
+			{error && (
+				<p role="alert" className="text-sm text-red-11">
+					{error}
+				</p>
+			)}
 		</div>
 	);
 }

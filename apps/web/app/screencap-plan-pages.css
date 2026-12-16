@@ -60,12 +60,8 @@
 	display: flex;
 	flex-direction: column;
 }
-.sc-sticker.sc-plan-card--solo {
-	width: 460px;
-}
 @media (max-width: 640px) {
-	.sc-sticker.sc-plan-card,
-	.sc-sticker.sc-plan-card--solo {
+	.sc-sticker.sc-plan-card {
 		width: 100%;
 		padding: 22px 20px 20px;
 	}
@@ -179,24 +175,106 @@
 	color: #8a1c0a;
 	margin-top: 14px;
 }
-.sc-plan-alert--top {
-	margin-top: 10px;
-	margin-bottom: 0;
-}
-.sc-plan-line {
-	font-size: 13px;
-	color: #33506f;
-	background: rgba(255, 255, 255, 0.88);
-	border-radius: 999px;
-	padding: 5px 14px;
-	text-align: center;
+
+/* ---------- just paid: confirmation card on the sky ---------- */
+.sc-sticker.sc-plan-confirm {
+	width: 520px;
 	max-width: 100%;
+	padding: 44px 40px 32px;
+	text-align: center;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 16px;
+}
+.sc-plan-confirm .sc-plan-confirm-tag {
+	position: absolute;
+	top: -19px;
+	left: 50%;
+	margin-left: -70px;
+	rotate: -3deg;
+	font-size: 18px;
+	white-space: nowrap;
+}
+.sc-plan-confirm-h1 {
+	margin: 0;
+	font: 800 68px / 0.95 var(--sc-display);
+	letter-spacing: -0.045em;
+	color: var(--sc-navy);
+}
+.sc-plan-confirm-lead {
+	margin: 0;
+	font: 700 20px / 1.25 var(--sc-display);
+	letter-spacing: -0.015em;
+	color: var(--sc-navy);
+}
+.sc-plan-confirm-lead::before {
+	content: "";
+	display: inline-block;
+	width: 11px;
+	height: 11px;
+	border-radius: 50%;
+	background: var(--sc-rec);
+	margin-right: 10px;
+}
+.sc-plan-confirm-bar {
+	width: 100%;
+	margin: 6px 0 2px;
+}
+.sc-plan-confirm-bar .sc-strip > i {
+	height: 22px;
+	border-radius: 7px;
+}
+.sc-plan-confirm-money {
+	margin: -2px 0 0;
+	color: var(--sc-body);
+	font-size: 15px;
+}
+.sc-plan-confirm-money span {
+	display: inline-block;
+}
+.sc-plan-confirm-acts {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 16px;
+	margin-top: 8px;
+}
+.sc-plan-confirm-link {
+	background: none;
+	border: 0;
+	padding: 2px;
+	font: 700 14px var(--sc-display);
+	color: var(--sc-accent);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	cursor: pointer;
+}
+.sc-plan-confirm-link:focus-visible {
+	outline: 3px solid var(--sc-accent);
+	outline-offset: 3px;
+	border-radius: 4px;
+}
+.sc-plan-confirm-link:disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
 }
 @media (max-width: 640px) {
-	.sc-plan-line {
-		border-radius: 18px;
-		text-align: left;
-		width: 100%;
+	.sc-sticker.sc-plan-confirm {
+		padding: 40px 20px 24px;
+	}
+	.sc-plan-confirm .sc-plan-confirm-tag {
+		margin-left: -62px;
+	}
+	.sc-plan-confirm-h1 {
+		font-size: 46px;
+	}
+	.sc-plan-confirm-lead {
+		font-size: 18px;
+	}
+	.sc-plan-confirm-bar .sc-strip > i {
+		height: 18px;
+		border-radius: 5px;
 	}
 }
 

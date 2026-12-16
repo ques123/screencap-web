@@ -38,7 +38,12 @@ async function countExpiringSoon(userId: string, retentionDays: number) {
 	}
 }
 
-export default async function PlanPage() {
+export default async function PlanPage({
+	searchParams,
+}: {
+	searchParams: Promise<{ upgraded?: string }>;
+}) {
+	const { upgraded } = await searchParams;
 	const user = await getCurrentUser();
 	if (!user) redirect("/login");
 	if (screencapStripeAvailable()) {
@@ -64,6 +69,8 @@ export default async function PlanPage() {
 			periodEnd={plan.subscription?.currentPeriodEnd?.toISOString() ?? null}
 			cancelAtPeriodEnd={plan.subscription?.cancelAtPeriodEnd ?? false}
 			canPay={screencapStripeAvailable()}
+			// Straight back from a successful Stripe checkout: the page confirms the upgrade.
+			justUpgraded={upgraded === "1" && plan.reason === "subscribed"}
 		/>
 	);
 }
