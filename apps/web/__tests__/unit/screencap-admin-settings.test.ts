@@ -135,3 +135,80 @@ describe("validateSettingsPatch", () => {
 		expect(() => validateSettingsPatch({ signupMode: "x" as never })).toThrow();
 	});
 });
+
+describe("guardLaunchDate", () => {
+	const now = Date.parse("2026-12-20T10:07:30.000Z");
+
+	it("accepts a future date as given", async () => {
+		const { guardLaunchDate } = await import("@/lib/screencap-admin/settings");
+		expect(guardLaunchDate("2026-12-25T00:00:00.000Z", null, now)).toEqual({
+			action: "set",
+			value: "2026-12-25T00:00:00.000Z",
+		});
+	});
+
+	it("always allows switching the plan off", async () => {
+		const { guardLaunchDate } = await import("@/lib/screencap-admin/settings");
+		expect(guardLaunchDate(null, "2026-12-01T00:00:00.000Z", now)).toEqual({
+			action: "set",
+			value: null,
+		});
+	});
+
+	it("refuses a date in the past, with a plain reason", async () => {
+		const { guardLaunchDate, LAUNCH_IN_PAST_MESSAGE } = await import(
+			"@/lib/screencap-admin/settings"
+		);
+		for (const past of [
+			"2026-12-19T10:00:00.000Z",
+			"2026-11-01T00:00:00.000Z",
+			"2026-12-20T09:52:00.000Z", // 15.5 minutes ago
+		])
+			expect(() => guardLaunchDate(past, null, now)).toThrow(
+				LAUNCH_IN_PAST_MESSAGE,
+			);
+		expect(LAUNCH_IN_PAST_MESSAGE).not.toMatch(/[\u2014]/);
+	});
+
+	it("reads a time typed moments ago as now, moved to the next minute", async () => {
+		const { guardLaunchDate } = await import("@/lib/screencap-admin/settings");
+		const got = guardLaunchDate("2026-12-20T10:05:00.000Z", null, now);
+		expect(got).toEqual({ action: "set", value: "2026-12-20T10:08:00.000Z" });
+		// every account that exists when the setting is saved is still before the launch moment
+		expect(Date.parse((got as { value: string }).value)).toBeGreaterThan(now);
+	});
+
+	it("keeps the saved launch date when the form re-sends the same minute", async () => {
+		const { guardLaunchDate } = await import("@/lib/screencap-admin/settings");
+		// saved long ago, form sends it back at minute precision: unchanged, even though it is past
+		expect(
+			guardLaunchDate(
+				"2026-12-01T09:30:00.000Z",
+				"2026-12-01T09:30:41.000Z",
+				now,
+			),
+		).toEqual({ action: "keep" });
+	});
+
+	it("refuses moving an existing launch date further back", async () => {
+		const { guardLaunchDate } = await import("@/lib/screencap-admin/settings");
+		expect(() =>
+			guardLaunchDate(
+				"2026-11-15T00:00:00.000Z",
+				"2026-12-01T09:30:00.000Z",
+				now,
+			),
+		).toThrow();
+	});
+
+	it("allows moving an existing launch date later", async () => {
+		const { guardLaunchDate } = await import("@/lib/screencap-admin/settings");
+		expect(
+			guardLaunchDate(
+				"2027-01-05T00:00:00.000Z",
+				"2026-12-01T09:30:00.000Z",
+				now,
+			),
+		).toEqual({ action: "set", value: "2027-01-05T00:00:00.000Z" });
+	});
+});

@@ -272,8 +272,9 @@ export function SettingsForm({
 					<div className="space-y-1">
 						<div className="flex gap-2 items-center">
 							<label htmlFor={`${id}-launch`} className="text-sm text-gray-11">
-								Paid plan launch date and time (UTC). Empty = paid plan off,
-								nothing expires.
+								Paid plan launch date and time (UTC). Accounts created before it
+								keep Pro for free, so it cannot be set in the past. Empty = paid
+								plan off, nothing expires.
 							</label>
 							<Source value={sources.proLaunchAt} />
 						</div>
