@@ -68,6 +68,10 @@ describe("screencap stripe webhook", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mocks.rows = [];
+		// By default Stripe's current copy equals the event's copy.
+		mocks.retrieveSubscription.mockImplementation(
+			async () => mocks.constructEvent.mock.results.at(-1)?.value?.data?.object,
+		);
 	});
 
 	it("rejects a missing signature", async () => {
@@ -151,5 +155,218 @@ describe("screencap stripe webhook", () => {
 		mocks.rows = [[{ id: "user_1" }], [{ customerId: "cus_current" }]];
 		await POST(req());
 		expect(mocks.store).toHaveBeenCalledWith("user_1", "cus_1");
+	});
+
+	const missing = () =>
+		Object.assign(new Error("No such subscription"), {
+			code: "resource_missing",
+		});
+
+	it("a replayed old checkout never moves a paying user to the old customer", async () => {
+		// Old checkout for user_1 on cus_old; that subscription has since ended. user_1 now pays on cus_current.
+		mocks.constructEvent.mockReturnValue({
+			id: "evt_old",
+			type: "checkout.session.completed",
+			data: {
+				object: {
+					mode: "subscription",
+					customer: "cus_old",
+					client_reference_id: "user_1",
+					subscription: "sub_old",
+				},
+			},
+		});
+		mocks.retrieveSubscription.mockResolvedValue({
+			id: "sub_old",
+			customer: "cus_old",
+			status: "canceled",
+			metadata: { userId: "user_1" },
+			items: { data: [{ price: { id: "price_ours" } }] },
+		});
+		mocks.rows = [[{ id: "user_1" }], [{ customerId: "cus_current" }]];
+		const res = await POST(req());
+		expect(res.status).toBe(200);
+		expect(mocks.store).not.toHaveBeenCalled();
+		// The sync still runs, on the stored (current) customer, so the user stays Pro.
+		expect(mocks.sync).toHaveBeenCalledWith("user_1", expect.anything());
+	});
+
+	it("a genuine new checkout stores its customer (its subscription is live)", async () => {
+		mocks.constructEvent.mockReturnValue({
+			id: "evt_new",
+			type: "checkout.session.completed",
+			data: {
+				object: {
+					mode: "subscription",
+					customer: "cus_new",
+					client_reference_id: "user_1",
+					subscription: "sub_new",
+				},
+			},
+		});
+		mocks.retrieveSubscription.mockResolvedValue({
+			id: "sub_new",
+			customer: "cus_new",
+			status: "active",
+			metadata: { userId: "user_1" },
+			items: { data: [{ price: { id: "price_ours" } }] },
+		});
+		mocks.rows = [[{ id: "user_1" }], [{ customerId: "cus_replaced" }]];
+		await POST(req());
+		expect(mocks.store).toHaveBeenCalledWith("user_1", "cus_new");
+	});
+
+	it("judges a replayed subscription event by Stripe's current state, not the event's", async () => {
+		const ev = subEvent("customer.subscription.updated", "price_ours", {
+			userId: "user_1",
+		});
+		(ev.data.object as { status?: string }).status = "active"; // stale copy in the event
+		mocks.constructEvent.mockReturnValue(ev);
+		mocks.retrieveSubscription.mockResolvedValue({
+			...ev.data.object,
+			status: "canceled", // what Stripe says now
+		});
+		mocks.rows = [[{ id: "user_1" }], [{ customerId: "cus_current" }]];
+		const res = await POST(req());
+		expect(res.status).toBe(200);
+		expect(mocks.store).not.toHaveBeenCalled();
+	});
+
+	it("acknowledges an event for a subscription Stripe does not know, without retry", async () => {
+		mocks.constructEvent.mockReturnValue(
+			subEvent("customer.subscription.updated", "price_ours", {
+				userId: "user_1",
+			}),
+		);
+		mocks.retrieveSubscription.mockRejectedValue(missing());
+		vi.spyOn(console, "warn").mockImplementation(() => {});
+		const res = await POST(req());
+		expect(res.status).toBe(200);
+		expect(mocks.sync).not.toHaveBeenCalled();
+		expect(mocks.store).not.toHaveBeenCalled();
+	});
+
+	it("acknowledges a placeholder checkout whose subscription does not exist", async () => {
+		mocks.constructEvent.mockReturnValue({
+			id: "evt_test",
+			type: "checkout.session.completed",
+			data: {
+				object: {
+					mode: "subscription",
+					customer: "cus_00000000000000",
+					client_reference_id: null,
+					subscription: "sub_00000000000000",
+				},
+			},
+		});
+		mocks.retrieveSubscription.mockRejectedValue(missing());
+		vi.spyOn(console, "warn").mockImplementation(() => {});
+		const res = await POST(req());
+		expect(res.status).toBe(200);
+		expect(mocks.sync).not.toHaveBeenCalled();
+	});
+
+	it("acknowledges malformed events instead of failing", async () => {
+		vi.spyOn(console, "warn").mockImplementation(() => {});
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const shapes = [
+			{ id: "e1", type: "customer.subscription.updated", data: {} },
+			{ id: "e2", type: "customer.subscription.updated", data: { object: {} } },
+			{
+				id: "e3",
+				type: "customer.subscription.updated",
+				data: { object: { id: "sub_x", customer: { no: "id" } } },
+			},
+			{ id: "e4", type: "invoice.paid", data: { object: { customer: null } } },
+		];
+		for (const ev of shapes) {
+			mocks.constructEvent.mockReturnValue(ev);
+			mocks.retrieveSubscription.mockResolvedValue({ id: "sub_x" }); // no items
+			const res = await POST(req());
+			expect(res.status).toBe(200);
+		}
+		expect(mocks.sync).not.toHaveBeenCalled();
+	});
+
+	it("acknowledges an unknown customer when looking up the user", async () => {
+		mocks.constructEvent.mockReturnValue({
+			id: "e5",
+			type: "invoice.paid",
+			data: { object: { customer: "cus_gone", subscription: null } },
+		});
+		mocks.retrieveCustomer.mockRejectedValue(
+			Object.assign(new Error("No such customer"), {
+				code: "resource_missing",
+			}),
+		);
+		vi.spyOn(console, "warn").mockImplementation(() => {});
+		mocks.rows = [[]];
+		const res = await POST(req());
+		expect(res.status).toBe(200);
+		expect(mocks.sync).not.toHaveBeenCalled();
+	});
+
+	it("still returns 500 on a real Stripe outage so Stripe retries", async () => {
+		mocks.constructEvent.mockReturnValue(
+			subEvent("customer.subscription.updated", "price_ours", {
+				userId: "user_1",
+			}),
+		);
+		mocks.retrieveSubscription.mockRejectedValue(
+			Object.assign(new Error("api down"), { type: "StripeAPIError" }),
+		);
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const res = await POST(req());
+		expect(res.status).toBe(500);
+	});
+
+	it("returns 500, not processed, when storing the customer fails", async () => {
+		mocks.constructEvent.mockReturnValue(
+			subEvent("customer.subscription.created", "price_ours", {
+				userId: "user_1",
+			}),
+		);
+		mocks.rows = [[{ id: "user_1" }], []];
+		mocks.store.mockRejectedValueOnce(new Error("db down"));
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const res = await POST(req());
+		expect(res.status).toBe(500);
+		expect(mocks.sync).not.toHaveBeenCalled();
+	});
+
+	it("returns 500 when looking up the customer fails for any reason other than not found", async () => {
+		mocks.constructEvent.mockReturnValue({
+			id: "e6",
+			type: "invoice.paid",
+			data: { object: { customer: "cus_1", subscription: null } },
+		});
+		mocks.retrieveCustomer.mockRejectedValue(
+			Object.assign(new Error("rate limited"), { code: "rate_limit" }),
+		);
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const res = await POST(req());
+		expect(res.status).toBe(500);
+	});
+
+	it("still maps a genuine event whose customer was deleted, through the stored customer", async () => {
+		mocks.constructEvent.mockReturnValue({
+			id: "e7",
+			type: "invoice.payment_failed",
+			data: { object: { customer: "cus_1", subscription: null } },
+		});
+		mocks.retrieveCustomer.mockRejectedValue(
+			Object.assign(new Error("No such customer"), {
+				code: "resource_missing",
+			}),
+		);
+		// customer lookup in our table finds user_1, then the user row, then the stored customer
+		mocks.rows = [
+			[{ userId: "user_1" }],
+			[{ id: "user_1" }],
+			[{ customerId: "cus_1" }],
+		];
+		const res = await POST(req());
+		expect(res.status).toBe(200);
+		expect(mocks.sync).toHaveBeenCalledWith("user_1", expect.anything());
 	});
 });
