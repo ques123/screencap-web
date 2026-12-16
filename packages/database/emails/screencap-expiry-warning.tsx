@@ -91,13 +91,11 @@ export function ScreencapExpiryWarning({
 		intro = `${rule}. These expire tomorrow.`;
 	}
 
-	// What expiry means for the owner, stated in full: the video is out of reach, not deleted.
+	// What expiry means for the owner. The email never says the video is deleted, and never says that
+	// upgrading brings an expired video back (Chris, 2026-12-16).
 	const effect = single
 		? "After that, its share link stops working and it leaves your library. You will not be able to watch, edit or download it."
 		: "After that, their share links stop working and they leave your library. You will not be able to watch, edit or download them.";
-	const kept = single
-		? "An expired video is not deleted. If you upgrade later, it comes back to your library and its link works again."
-		: "Expired videos are not deleted. If you upgrade later, they come back to your library and their links work again.";
 	// Downloading is only offered for videos that can be downloaded: encrypted ones cannot.
 	const encryptedCount = videos.filter((v) => v.encrypted === true).length;
 	const before = expiresLong
@@ -248,9 +246,8 @@ export function ScreencapExpiryWarning({
 					>
 						On Pro, videos do not expire.
 					</div>
-					<EmailParagraph margin="12px 0 0">{kept}</EmailParagraph>
 					{download && (
-						<EmailParagraph margin="10px 0 0">{download}</EmailParagraph>
+						<EmailParagraph margin="12px 0 0">{download}</EmailParagraph>
 					)}
 					{/* No "disable" link: there is no setting for this notice. */}
 					<EmailFooter

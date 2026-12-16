@@ -202,4 +202,4 @@ recordings and about 25 other gates) for everyone.
   subscriptions from Stripe (`syncScreencapSubscription`), so repeated or out-of-order events are harmless.
   Environment: `SCREENCAP_STRIPE_SECRET_KEY`, `SCREENCAP_STRIPE_WEBHOOK_SECRET`, `SCREENCAP_STRIPE_PRICE_ID`. Do not set
   upstream's `STRIPE_SECRET_KEY`.
-- **Wording.** Emails and pages say a video "expires". They never say it is deleted, because the archived copy is kept.
+- **Wording.** Emails and pages say a video "expires". They never say it is deleted, because the archived copy is kept. They also never say or hint that an expired video comes back when the owner upgrades (Chris, 2026-12-16): no "not deleted", "comes back", "works again" or "archived" in any email or page. The render test enforces it for emails.

@@ -13,6 +13,15 @@ import {
 
 const WEB = "https://screencap.co";
 const FORBIDDEN = [/deleted/i, /restore/i, /recover/i, /—/, /–/];
+// Nothing may say or hint that an expired video returns if the owner upgrades.
+const NO_COMING_BACK = [
+	/come[s]? back/i,
+	/works? again/i,
+	/not deleted/i,
+	/upgrade later/i,
+	/bring/i,
+	/archiv/i,
+];
 
 const textOf = (html: string) =>
 	html
@@ -106,13 +115,10 @@ describe("expiry warning email", () => {
 		expect(text).not.toContain("Video 11");
 	});
 
-	it("says in full what expiry means, that nothing is deleted, and that Pro brings videos back", async () => {
+	it("says in full what expiry means and offers a download, without saying videos can come back", async () => {
 		const one = textOf(await warn([{ ...vid(1), name: "Client walkthrough" }]));
 		expect(one).toContain(
 			"After that, its share link stops working and it leaves your library. You will not be able to watch, edit or download it.",
-		);
-		expect(one).toContain(
-			"An expired video is not deleted. If you upgrade later, it comes back to your library and its link works again.",
 		);
 		expect(one).toContain(
 			"Or keep a copy yourself: download it from your library before 16 December.",
@@ -122,12 +128,11 @@ describe("expiry warning email", () => {
 			"After that, their share links stop working and they leave your library. You will not be able to watch, edit or download them.",
 		);
 		expect(many).toContain(
-			"Expired videos are not deleted. If you upgrade later, they come back to your library and their links work again.",
-		);
-		expect(many).toContain(
 			"Or keep copies yourself: download them from your library before 16 December.",
 		);
 		expect(many).not.toContain("encrypted");
+		for (const text of [one, many])
+			for (const re of NO_COMING_BACK) expect(text).not.toMatch(re);
 	});
 
 	it("only offers a download for videos that can be downloaded", async () => {
@@ -151,10 +156,9 @@ describe("expiry warning email", () => {
 	it("has no forbidden words or dashes", async () => {
 		for (const n of [1, 2, 13]) {
 			const html = await warn(Array.from({ length: n }, (_, i) => vid(i + 1)));
-			// The warning says outright that expired videos are NOT deleted; that is the only
-			// allowed use of the word.
-			const text = textOf(html).replace(/\bnot deleted\b/g, "kept");
-			for (const re of FORBIDDEN) expect(text).not.toMatch(re);
+			const text = textOf(html);
+			for (const re of [...FORBIDDEN, ...NO_COMING_BACK])
+				expect(text).not.toMatch(re);
 			expect(screencapExpiryWarningSubject(n, "x")).not.toMatch(/—/);
 		}
 	});
@@ -204,6 +208,7 @@ describe("someone tried to watch email", () => {
 
 	it("has no forbidden words or dashes", async () => {
 		const text = textOf(await view());
-		for (const re of FORBIDDEN) expect(text).not.toMatch(re);
+		for (const re of [...FORBIDDEN, ...NO_COMING_BACK])
+			expect(text).not.toMatch(re);
 	});
 });
