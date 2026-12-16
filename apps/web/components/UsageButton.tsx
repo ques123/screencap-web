@@ -1,4 +1,4 @@
-import { Popover, PopoverContent, PopoverTrigger } from "@cap/ui";
+import { Button, Popover, PopoverContent, PopoverTrigger } from "@cap/ui";
 import { faCheck, faCircleInfo } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import clsx from "clsx";
@@ -21,48 +21,96 @@ export const UsageButton = memo(
 			useDashboardContext();
 
 		// Screencap's own plans. Upstream's "subscribed" is true for everyone here, so once the paid
-		// plan has launched this box shows the account's real plan instead (sticker box, see
-		// screencap-shell.css). While the plan system is off ("not_launched") the old box below stays.
+		// plan has launched this box shows the account's real plan instead.
 		const screencapPlan = user?.screencapPlan;
 		if (screencapPlan && screencapPlan.reason !== "not_launched") {
-			const state = planBoxState(screencapPlan);
+			const free = screencapPlan.plan === "free";
+			const summary = free
+				? `Free plan. Videos expire after ${screencapPlan.retentionDays} days.`
+				: "Pro. Your videos do not expire.";
+			// Pro only: a failed payment or a cancelled plan gets one quiet line under the button.
+			const subscription = screencapPlan.subscription;
+			const paying = screencapPlan.reason === "subscribed";
+			const endDate =
+				paying &&
+				subscription?.cancelAtPeriodEnd &&
+				subscription.currentPeriodEnd
+					? new Date(subscription.currentPeriodEnd).toLocaleDateString(
+							"en-GB",
+							{ day: "numeric", month: "short", timeZone: "UTC" },
+						)
+					: null;
+			const note =
+				paying && subscription?.status === "past_due"
+					? "Update your card"
+					: endDate
+						? `Ends ${endDate}`
+						: null;
 			if (sidebarCollapsed) {
 				return (
-					<Tooltip position="right" content={state.summary}>
+					<Tooltip
+						position="right"
+						content={note ? `${summary} ${note}.` : summary}
+					>
 						<Link
-							className="block mx-auto w-fit rounded-xl outline-none focus-visible:outline-[3px] focus-visible:outline-[var(--sc-accent)]"
+							className="flex justify-center mx-auto w-full"
 							href="/dashboard/settings/plan"
 							onClick={toggleMobileNav}
-							aria-label={state.summary}
 						>
-							<span className="sc-pbox-dot">
-								{state.free ? (
-									<Sparkles className="size-4" aria-hidden />
+							<Button
+								size="lg"
+								className="overflow-hidden p-0 w-10 h-10 rounded-full truncate min-w-[unset] max-w-10"
+								variant="blue"
+								aria-label={free ? "Upgrade to Pro" : "Pro"}
+							>
+								{free ? (
+									<Sparkles className="text-white size-4" />
 								) : (
-									<i aria-hidden />
+									<FontAwesomeIcon
+										className="text-white size-4"
+										icon={faCheck}
+									/>
 								)}
-							</span>
+							</Button>
 						</Link>
 					</Tooltip>
 				);
 			}
 			return (
-				<Link
-					href="/dashboard/settings/plan"
-					onClick={toggleMobileNav}
-					className={clsx(
-						"sc-pbox",
-						state.row && "sc-pbox--row",
-						state.bad && "sc-pbox--bad",
+				<div className="p-3 w-full rounded-xl bg-gray-3">
+					<div className="flex justify-between items-center">
+						<span className="text-xs font-medium text-gray-11">
+							{free ? "Free plan" : "Videos"}
+						</span>
+						<span className="text-xs font-semibold text-gray-12">
+							{free
+								? `Videos expire after ${screencapPlan.retentionDays} days`
+								: "Do not expire"}
+						</span>
+					</div>
+					<Link
+						className="block mt-3"
+						href="/dashboard/settings/plan"
+						onClick={toggleMobileNav}
+					>
+						<Button size="sm" variant="blue" className="w-full">
+							{free ? (
+								<p className="text-white">Upgrade to Pro</p>
+							) : (
+								<>
+									<FontAwesomeIcon
+										className="mr-1 text-white size-4"
+										icon={faCheck}
+									/>
+									<p className="text-white">Pro</p>
+								</>
+							)}
+						</Button>
+					</Link>
+					{note && (
+						<p className="mt-2 text-xs text-center text-gray-11">{note}</p>
 					)}
-				>
-					<span className="sc-pbox-t">
-						{!state.free && <i aria-hidden />}
-						{state.title}
-					</span>
-					{state.text && <span className="sc-pbox-p">{state.text}</span>}
-					{state.action && <span className="sc-pbox-a">{state.action}</span>}
-				</Link>
+				</div>
 			);
 		}
 
@@ -71,30 +119,39 @@ export const UsageButton = memo(
 				return (
 					<Tooltip position="right" content="Pro. Unlimited shareable links.">
 						<Link
-							className="block mx-auto w-fit rounded-xl outline-none focus-visible:outline-[3px] focus-visible:outline-[var(--sc-accent)]"
+							className="flex justify-center mx-auto w-full"
 							href="/dashboard/settings/workspace"
-							aria-label="Pro. Unlimited shareable links."
 						>
-							<span className="sc-pbox-dot">
-								<FontAwesomeIcon className="size-4" icon={faCheck} />
-							</span>
+							<Button
+								size="lg"
+								className="overflow-hidden p-0 w-10 h-10 rounded-full truncate min-w-[unset] max-w-10"
+								variant="blue"
+							>
+								<FontAwesomeIcon className="text-white size-4" icon={faCheck} />
+							</Button>
 						</Link>
 					</Tooltip>
 				);
 			}
 
 			return (
-				<div className="sc-pbox sc-pbox--plain">
+				<div className="p-3 w-full rounded-xl bg-gray-3">
 					<div className="flex justify-between items-center">
-						<span className="sc-pbox-label">Shareable links</span>
-						<span className="sc-pbox-val">Unlimited</span>
+						<span className="text-xs font-medium text-gray-11">
+							Shareable links
+						</span>
+						<span className="text-xs font-semibold text-gray-12">
+							Unlimited
+						</span>
 					</div>
-					<Link
-						className="mt-2.5 w-full sc-btn sc-btn--blue"
-						href="/dashboard/settings/workspace"
-					>
-						<FontAwesomeIcon className="size-3.5" icon={faCheck} />
-						Pro
+					<Link className="block mt-3" href="/dashboard/settings/workspace">
+						<Button size="sm" variant="blue" className="w-full">
+							<FontAwesomeIcon
+								className="mr-1 text-white size-4"
+								icon={faCheck}
+							/>
+							<p className="text-white">Pro</p>
+						</Button>
 					</Link>
 				</div>
 			);
@@ -115,50 +172,45 @@ export const UsageButton = memo(
 							: "Upgrade to Pro"
 					}
 				>
-					<button
-						type="button"
+					<Button
+						variant="blue"
 						onClick={openUpgrade}
 						aria-label="Upgrade to Pro"
-						className="block mx-auto rounded-xl outline-none focus-visible:outline-[3px] focus-visible:outline-[var(--sc-accent)]"
+						className="p-0 mx-auto w-10 h-10 rounded-full min-w-[unset] max-w-10"
 					>
-						<span className="sc-pbox-dot">
-							<Sparkles className="size-4" aria-hidden />
-						</span>
-					</button>
+						<Sparkles className="text-white size-4" />
+					</Button>
 				</Tooltip>
 			);
 		}
 
 		if (!shareableLinkUsage) {
 			return (
-				<button
-					type="button"
-					onClick={openUpgrade}
-					className="w-full sc-btn sc-btn--blue"
-				>
+				<Button variant="blue" onClick={openUpgrade} className="w-full">
 					Upgrade to Pro
-				</button>
+				</Button>
 			);
 		}
 
 		return (
-			<div className="sc-pbox sc-pbox--plain">
+			<div className="p-3 w-full rounded-xl bg-gray-3">
 				<ShareableLinksMeter
 					used={shareableLinkUsage.used}
 					limit={shareableLinkUsage.limit}
 					onShowBenefits={openUpgrade}
 				/>
-				<button
-					type="button"
+				<Button
+					variant="blue"
+					size="sm"
 					onClick={openUpgrade}
-					className="mt-2.5 w-full sc-btn sc-btn--blue"
+					className="mt-3 w-full"
 				>
 					Upgrade to Pro
-				</button>
+				</Button>
 				<button
 					type="button"
 					onClick={openUpgrade}
-					className="mt-2 w-full text-[11px] text-center sc-pbox-label"
+					className="mt-2 w-full text-[11px] text-center text-gray-10 transition-colors hover:text-gray-12"
 				>
 					What&apos;s included in Pro?
 				</button>
@@ -166,91 +218,6 @@ export const UsageButton = memo(
 		);
 	},
 );
-
-type PlanBoxState = {
-	free: boolean;
-	row: boolean;
-	bad: boolean;
-	title: string;
-	text: string | null;
-	action: string | null;
-	summary: string;
-};
-
-/** What the sidebar plan box says, per plan state (mockups C-plan-* and A-2a / A-2b). */
-export function planBoxState(plan: {
-	plan: "pro" | "free";
-	reason: string;
-	retentionDays: number;
-	subscription?: {
-		status: string;
-		cancelAtPeriodEnd: boolean;
-		currentPeriodEnd: string | null;
-	} | null;
-}): PlanBoxState {
-	if (plan.plan === "free") {
-		return {
-			free: true,
-			row: false,
-			bad: false,
-			title: "Free plan",
-			text: `Videos expire ${plan.retentionDays} days after recording.`,
-			action: "Pro, $5 a month",
-			summary: `Free plan. Videos expire ${plan.retentionDays} days after recording. Pro is $5 a month.`,
-		};
-	}
-	const paying = plan.reason === "subscribed";
-	if (paying && plan.subscription?.status === "past_due") {
-		return {
-			free: false,
-			row: true,
-			bad: true,
-			title: "Pro",
-			text: null,
-			action: "Update your card",
-			summary: "Pro. Update your card.",
-		};
-	}
-	if (paying && plan.subscription?.cancelAtPeriodEnd) {
-		const end = plan.subscription.currentPeriodEnd
-			? new Date(plan.subscription.currentPeriodEnd).toLocaleDateString(
-					"en-GB",
-					{ day: "numeric", month: "short", timeZone: "UTC" },
-				)
-			: null;
-		if (end) {
-			return {
-				free: false,
-				row: true,
-				bad: false,
-				title: "Pro",
-				text: null,
-				action: `ends ${end}`,
-				summary: `Pro. Ends ${end}.`,
-			};
-		}
-	}
-	if (plan.reason === "early_member") {
-		return {
-			free: false,
-			row: true,
-			bad: false,
-			title: "Pro",
-			text: null,
-			action: "early member",
-			summary: "Pro. Early member.",
-		};
-	}
-	return {
-		free: false,
-		row: false,
-		bad: false,
-		title: "Pro",
-		text: "Videos do not expire.",
-		action: null,
-		summary: "Pro. Videos do not expire.",
-	};
-}
 
 const ShareableLinksMeter = ({
 	used,

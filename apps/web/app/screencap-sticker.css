@@ -1,6 +1,5 @@
 /*
- * Screencap "Mountain Cap" sticker primitives, shared by the plan page, the expired pages,
- * the library and the dashboard shell. Ported from the approved mockups (gen.py).
+ * Screencap "Mountain Cap" sticker primitives, shared by the plan page and the expired pages. Ported from the approved mockups (gen.py).
  * Legacy rules in globals.css (onboarding and the tools pages) use .sc-btn together with
  * .sc-btn-dark / -light / -accent / -sm; the new button rules skip those so they keep their look.
  */
@@ -18,14 +17,6 @@
 	--sc-sun: #ffd84d;
 	--sc-display:
 		"Bricolage Grotesque", ui-sans-serif, system-ui, -apple-system, sans-serif;
-}
-
-/* heading font */
-.sc-display {
-	font-family: var(--sc-display);
-	font-weight: 800;
-	letter-spacing: -0.035em;
-	color: var(--sc-navy);
 }
 
 /* sticker buttons */
@@ -72,10 +63,6 @@
 	background: var(--sc-navy);
 	color: #fff;
 	box-shadow: 0 3px 0 #05121f;
-}
-.sc-btn.sc-btn--blue:not(.sc-btn-accent) {
-	background: var(--sc-accent);
-	color: #fff;
 }
 .sc-btn.sc-btn--lg:not(.sc-btn-sm),
 .sc-btn.sc-btn--lg:not(.sc-btn-sm):hover,

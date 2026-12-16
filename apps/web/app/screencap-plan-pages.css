@@ -15,15 +15,16 @@
 	gap: 22px;
 	padding: 36px 16px 56px;
 }
-/* phones: the panel padding is 1rem; the page scrolls and ends clear of the bottom bar and chat button */
+/*
+ * The dashboard content panel pads its content by 1.25rem (2rem from lg up), so the negative margins
+ * above and below pull the sky out to the panel edges, inside its border. Scoped to this page only.
+ * On phones the page scrolls; the bottom padding keeps the last line clear of the fixed bottom bar
+ * and the support chat button.
+ */
 @media (max-width: 1023px) {
-	.sc-panel:has(.sc-plan-sky) {
-		padding-bottom: 0;
-	}
 	.sc-plan-sky {
-		margin: -1rem -1rem 0;
 		min-height: 0;
-		padding-bottom: 104px;
+		padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px));
 	}
 }
 @media (min-width: 1024px) {
@@ -196,49 +197,6 @@
 		border-radius: 18px;
 		text-align: left;
 		width: 100%;
-	}
-}
-
-/* ---------- account plan card ---------- */
-.sc-acct-plan {
-	display: flex;
-	align-items: center;
-	gap: 16px;
-	max-width: 600px;
-	padding: 14px 16px;
-	border-radius: 20px;
-	border-width: 2.5px;
-	box-shadow: 0 5px 0 var(--sc-navy);
-}
-.sc-acct-plan-ph {
-	width: 60px;
-	height: 60px;
-	border-radius: 16px;
-	flex: none;
-	background: url("/screencap/peaks-sea-800.webp") 50% 62% / 230% auto;
-	rotate: -4deg;
-	border: 2.5px solid var(--sc-navy);
-}
-.sc-acct-plan h3 {
-	font: 800 20px / 1.1 var(--sc-display);
-	letter-spacing: -0.03em;
-	color: var(--sc-navy);
-	margin: 0;
-}
-.sc-acct-plan p {
-	color: var(--sc-body);
-	font-size: 14px;
-	margin: 2px 0 0;
-}
-.sc-acct-plan .sc-btn {
-	margin-left: auto;
-}
-@media (max-width: 480px) {
-	.sc-acct-plan {
-		flex-wrap: wrap;
-	}
-	.sc-acct-plan .sc-btn {
-		margin-left: 76px;
 	}
 }
 

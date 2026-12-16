@@ -1,76 +1,26 @@
-import { faComment, faEye, faSmile } from "@fortawesome/free-solid-svg-icons";
-import {
-	FontAwesomeIcon,
-	type FontAwesomeIconProps,
-} from "@fortawesome/react-fontawesome";
-import Link from "next/link";
-import type { ReactNode } from "react";
-import { Tooltip } from "@/components/Tooltip";
+import clsx from "clsx";
+import type { ExpiryMark } from "@/lib/screencap-library-expiry";
 
 /**
- * The compact row at the foot of a library card: share state, view / comment / reaction counts and
- * the analytics link. Same controls as CapCardAnalytics (used on the share page), card sized.
+ * Free-plan expiry line under a video card's date. More than a day left: plain small muted text.
+ * Expires today or tomorrow: the yellow tag (styles in screencap-shell.css).
  */
-export const CapCardMeta = ({
-	capId,
-	displayCount,
-	totalComments,
-	totalReactions,
-	isLoadingAnalytics,
-	leading,
-}: {
-	capId: string;
-	displayCount: number;
-	totalComments: number;
-	totalReactions: number;
-	isLoadingAnalytics: boolean;
-	leading?: ReactNode;
-}) => {
-	const href = `/dashboard/analytics?capId=${capId}`;
-	const counts: {
-		icon: FontAwesomeIconProps["icon"];
-		value: number;
-		label: string;
-	}[] = [
-		{ icon: faEye, value: displayCount, label: "views" },
-		{ icon: faComment, value: totalComments, label: "comments" },
-		{ icon: faSmile, value: totalReactions, label: "reactions" },
-	];
+export const CapCardExpiry = ({ expiry }: { expiry: ExpiryMark }) => {
+	if (expiry.kind === "later") {
+		return (
+			<p className="text-xs truncate text-gray-10" suppressHydrationWarning>
+				{expiry.label}
+			</p>
+		);
+	}
 	return (
-		<div className="sc-cap-meta">
-			{leading}
-			{counts.map(({ icon, value, label }) => (
-				<Tooltip
-					key={label}
-					content="View analytics"
-					className="bg-gray-12 text-gray-1 border-gray-11 shadow-lg"
-					delayDuration={100}
-				>
-					<Link
-						href={href}
-						aria-label={isLoadingAnalytics ? label : `${value} ${label}`}
-						className="inline-flex gap-1.5 items-center cursor-pointer text-[var(--scs-ink)]"
-					>
-						<FontAwesomeIcon
-							className="size-3 text-[var(--scs-muted)]"
-							icon={icon}
-						/>
-						{isLoadingAnalytics ? (
-							<span className="h-1.5 w-3 rounded-full animate-pulse bg-gray-5" />
-						) : (
-							<span>{value}</span>
-						)}
-					</Link>
-				</Tooltip>
-			))}
-			<Link
-				href={href}
-				target="_blank"
-				rel="noopener noreferrer"
-				className="ml-auto text-xs font-medium text-[var(--sc-accent)] hover:underline"
+		<div className="sc-cap-exp" suppressHydrationWarning>
+			<span
+				className={clsx("sc-pill", expiry.kind === "today" && "sc-pill--tilt")}
 			>
-				View analytics
-			</Link>
+				<i aria-hidden />
+				{expiry.label}
+			</span>
 		</div>
 	);
 };

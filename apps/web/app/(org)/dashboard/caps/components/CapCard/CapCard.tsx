@@ -64,9 +64,9 @@ import { MoveItemsDialog } from "../MoveItemsDialog";
 import { PasswordDialog } from "../PasswordDialog";
 import { SettingsDialog } from "../SettingsDialog";
 import { SharingDialog } from "../SharingDialog";
+import { CapCardAnalytics } from "./CapCardAnalytics";
 import { CapCardButton } from "./CapCardButton";
-import { CapCardContent, CapCardSharedStatus } from "./CapCardContent";
-import { CapCardMeta } from "./CapCardMeta";
+import { CapCardContent } from "./CapCardContent";
 
 const { circumference } = getProgressCircleConfig();
 
@@ -460,8 +460,12 @@ export const CapCard = ({
 				onDragStart={handleDragStart}
 				onDragEnd={handleDragEnd}
 				className={clsx(
-					"sc-cap flex relative overflow-hidden transition-colors duration-200 flex-col w-full h-full cursor-default group z-10",
-					isSelected && "sc-cap--on",
+					"flex relative overflow-hidden transition-colors duration-200 flex-col gap-4 w-full h-full rounded-xl cursor-default bg-gray-1 border border-gray-3 group z-10",
+					isSelected
+						? "!border-blue-10"
+						: anyCapSelected
+							? "border-blue-10 hover:border-blue-10"
+							: "hover:border-blue-10",
 					isDragging && "opacity-50",
 					moveEnabled &&
 						!anyCapSelected &&
@@ -708,7 +712,7 @@ export const CapCard = ({
 					</button>
 				)}
 
-				<div className="sc-cap-thumb relative aspect-[1.9/1] w-full">
+				<div className="relative aspect-video w-full">
 					<Link
 						className={clsx(
 							"relative block w-full h-full",
@@ -867,7 +871,7 @@ export const CapCard = ({
 				</div>
 				<div
 					className={clsx(
-						"sc-cap-body flex flex-col flex-grow gap-1 w-full",
+						"flex flex-col flex-grow gap-3 px-4 pb-4 w-full",
 						!sharedCapCard ? "cursor-pointer" : "cursor-default",
 					)}
 				>
@@ -875,23 +879,17 @@ export const CapCard = ({
 						cap={cap}
 						userId={userId}
 						sharedCapCard={sharedCapCard}
+						hideSharedStatus={hideSharedStatus}
 						isOwner={isOwner}
+						setIsSharingDialogOpen={setIsSharingDialogOpen}
 					/>
 					{children}
-					<CapCardMeta
+					<CapCardAnalytics
 						capId={cap.id}
 						displayCount={analytics}
 						isLoadingAnalytics={isLoadingAnalytics}
 						totalComments={cap.totalComments}
 						totalReactions={cap.totalReactions}
-						leading={
-							<CapCardSharedStatus
-								cap={cap}
-								isOwner={isOwner}
-								hideSharedStatus={hideSharedStatus}
-								onOpen={() => setIsSharingDialogOpen(true)}
-							/>
-						}
 					/>
 				</div>
 			</fieldset>

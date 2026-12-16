@@ -16,8 +16,7 @@ import {
 import { type ImageUpload, Organisation } from "@cap/web-domain";
 import { useMutation } from "@tanstack/react-query";
 import { Effect, Option } from "effect";
-import { LogOut, Sparkles } from "lucide-react";
-import Link from "next/link";
+import { CreditCard, LogOut, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { useEffect, useId, useState } from "react";
@@ -25,7 +24,6 @@ import { toast } from "sonner";
 import { resetUser } from "@/app/utils/analytics";
 import { SignedImageUrl } from "@/components/SignedImageUrl";
 import { useEffectMutation, useRpcClient } from "@/lib/EffectRuntime";
-import "@/app/screencap-plan-pages.css";
 import { useDashboardContext } from "../../Contexts";
 import { ProfileImage } from "./components/ProfileImage";
 import { patchAccountSettings, signOutAllDevices } from "./server";
@@ -293,20 +291,24 @@ export const Settings = () => {
 				</Button>
 			</form>
 			{user?.screencapPlan.reason !== "not_launched" && (
-				<div className="sc-sticker sc-acct-plan mt-6">
-					<div className="sc-acct-plan-ph" aria-hidden />
-					<div>
-						<h3>Plan</h3>
-						<p>
+				<Card className="flex flex-col gap-4 mt-6 md:flex-row md:items-center md:justify-between">
+					<div className="space-y-1">
+						<CardTitle>Plan</CardTitle>
+						<CardDescription>
 							{user?.screencapPlan.plan === "pro"
-								? "Pro. Videos do not expire."
-								: `Free. Videos expire ${user?.screencapPlan.retentionDays ?? 14} days after recording.`}
-						</p>
+								? "You're on Pro."
+								: "You're on the free plan."}
+						</CardDescription>
 					</div>
-					<Link href="/dashboard/settings/plan" className="sc-btn">
-						View plan
-					</Link>
-				</div>
+					<Button
+						href="/dashboard/settings/plan"
+						size="sm"
+						variant="gray"
+						icon={<CreditCard className="size-4" />}
+					>
+						Plan
+					</Button>
+				</Card>
 			)}
 			<Card className="flex flex-col gap-4 mt-6 md:flex-row md:items-center md:justify-between">
 				<div className="space-y-1">

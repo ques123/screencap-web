@@ -8,6 +8,7 @@ import {
 	DialogTrigger,
 } from "@cap/ui";
 import { AnimatePresence, motion } from "framer-motion";
+import { MonitorIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { GuestBootstrap } from "@/lib/guest-record";
@@ -417,11 +418,11 @@ export const WebRecorderDialog = ({
 						</button>
 					) : (
 						<Button
-							variant="dark"
+							variant="blue"
 							size="sm"
-							className="sc-btn sc-btn--dark !h-auto"
+							className="flex items-center gap-2"
 						>
-							<span aria-hidden className="sc-rd" />
+							<MonitorIcon className="size-3.5" />
 							Record in Browser
 						</Button>
 					)}

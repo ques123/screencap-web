@@ -5,7 +5,7 @@ import type { VideoMetadata } from "@cap/database/types";
 import { Button } from "@cap/ui";
 import type { SpaceRuleSource, ViewerSettingKey } from "@cap/web-backend";
 import type { ImageUpload, Video } from "@cap/web-domain";
-import { faInfoCircle } from "@fortawesome/free-solid-svg-icons";
+import { faFolderPlus, faInfoCircle } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Effect, Exit } from "effect";
 import Link from "next/link";
@@ -14,7 +14,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ChromeRecorderButton } from "@/components/ChromeRecorderButton";
 import { DesktopAppButton } from "@/components/DesktopAppButton";
-
+import { CHROME_EXTENSION_BUTTON_CLASS } from "@/lib/chrome-extension";
 import { useEffectMutation, useRpcClient } from "@/lib/EffectRuntime";
 import { useVideosAnalyticsQuery } from "@/lib/Queries/Analytics";
 import {
@@ -73,9 +73,6 @@ export type VideoData = {
 	e2ee?: number | null;
 	keyFingerprint?: string | null;
 }[];
-
-/** Sticker action buttons (shared .sc-btn look); !h-auto drops the stock 40px button height. */
-const ACTION_BTN = "sc-btn !h-auto hover:!bg-[var(--sc-bg)]";
 
 export const Caps = ({
 	data,
@@ -281,30 +278,29 @@ export const Caps = ({
 				open={openNewFolderDialog}
 				onOpenChange={setOpenNewFolderDialog}
 			/>
-			<div className="flex flex-wrap gap-2.5 items-center mb-4 w-full">
+			<div className="flex flex-wrap gap-3 items-center mb-10 w-full">
 				<Button
 					onClick={() => setOpenNewFolderDialog(true)}
 					size="sm"
-					variant="white"
-					className={ACTION_BTN}
+					variant="dark"
+					className="flex gap-2 items-center w-fit"
 				>
+					<FontAwesomeIcon className="size-3.5" icon={faFolderPlus} />
 					New Folder
 				</Button>
-				<UploadCapButton
-					size="sm"
-					variant="white"
-					className={`${ACTION_BTN} max-sm:!hidden`}
-				/>
+				<UploadCapButton size="sm" />
 				<WebRecorderDialog />
-				<ChromeRecorderButton className={ACTION_BTN} />
+				<ChromeRecorderButton
+					className={`${CHROME_EXTENSION_BUTTON_CLASS} font-medium`}
+				/>
 				<DesktopAppButton
 					hasMacApp={hasMacApp}
 					hasWindowsApp={hasWindowsApp}
-					className={`${ACTION_BTN} max-sm:!hidden`}
+					className={`${CHROME_EXTENSION_BUTTON_CLASS} font-medium`}
 				/>
 			</div>
 			{showExpiryNotice && expiryNotice && (
-				<p className="mb-4 sc-notice">
+				<p className="mb-6 sc-notice">
 					<i aria-hidden />
 					<span>
 						<b suppressHydrationWarning>
@@ -327,11 +323,13 @@ export const Caps = ({
 			/>
 			{visibleVideos.length > 0 && (
 				<>
-					<div className="flex justify-between items-center mb-3.5 w-full">
-						<h2 className="sc-sec-title">Videos and screenshots</h2>
+					<div className="flex justify-between items-center mb-6 w-full">
+						<h1 className="text-2xl font-medium text-gray-12">
+							Videos and screenshots
+						</h1>
 					</div>
 
-					<div className="grid grid-cols-2 gap-3 sm:gap-[18px] md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+					<div className="grid grid-cols-1 gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
 						{isUploading && (
 							<UploadPlaceholderCard key={"upload-placeholder"} />
 						)}

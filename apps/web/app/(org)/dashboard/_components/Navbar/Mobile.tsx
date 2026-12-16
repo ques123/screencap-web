@@ -1,27 +1,20 @@
 "use client";
 
+import { LogoBadge } from "@cap/ui";
 import { useClickAway } from "@uidotdev/usehooks";
 import { AnimatePresence, motion } from "framer-motion";
-import { Menu, X } from "lucide-react";
-import { usePathname } from "next/navigation";
-import { type MutableRefObject, useEffect, useState } from "react";
+import { X } from "lucide-react";
+import Link from "next/link";
+import { type MutableRefObject, useState } from "react";
 
 import { DashboardSearch } from "./DashboardSearch";
 import NavItems from "./Items";
 
 export const AdminMobileNav = () => {
 	const [sidebarOpen, setSidebarOpen] = useState(false);
-	const pathname = usePathname();
-	// A search result or nav link navigates: close the drawer behind it.
-	// biome-ignore lint/correctness/useExhaustiveDependencies: close on every route change
-	useEffect(() => {
-		setSidebarOpen(false);
-	}, [pathname]);
-	const sidebarRef: MutableRefObject<HTMLDivElement> = useClickAway((e) => {
-		// The search dialog is portalled outside the drawer: clicks in it must not close the drawer.
-		if ((e.target as HTMLElement | null)?.closest?.("[role='dialog']")) return;
-		setSidebarOpen(false);
-	});
+	const sidebarRef: MutableRefObject<HTMLDivElement> = useClickAway(() =>
+		setSidebarOpen(false),
+	);
 
 	return (
 		<>
@@ -35,29 +28,22 @@ export const AdminMobileNav = () => {
 					>
 						<motion.div
 							ref={sidebarRef}
-							initial={{ x: "-100%" }}
+							initial={{ x: "100%" }}
 							animate={{
 								x: 0,
 								transition: { duration: 0.3, bounce: 0.2, type: "spring" },
 							}}
-							exit={{ x: "-100%" }}
-							className="sc-shell relative isolate overflow-hidden flex-1 flex flex-col mr-auto max-w-xs w-[275px] pt-4 pb-3 px-3"
+							exit={{ x: "100%" }}
+							className="relative flex-1 flex flex-col ml-auto max-w-xs w-[275px] border-l border-gray-3 pt-5 pb-4 px-4 bg-gray-2"
 						>
-							<div aria-hidden className="sc-peaks" />
-							<div className="flex gap-2 items-center mb-4 w-full">
-								<div className="flex-1 min-w-0">
-									<DashboardSearch shortcutEnabled={false} />
-								</div>
+							<div className="flex justify-end items-center mb-6 w-full rounded-full">
 								<button
 									type="button"
 									aria-label="Close navigation menu"
 									onClick={() => setSidebarOpen(false)}
-									className="flex flex-shrink-0 justify-center items-center rounded-full"
+									className="flex justify-center items-center rounded-full"
 								>
-									<X
-										className="size-7 text-[var(--scs-ink)]"
-										aria-hidden="true"
-									/>
+									<X className="text-gray-12 size-7" aria-hidden="true" />
 								</button>
 							</div>
 							<NavItems toggleMobileNav={() => setSidebarOpen(false)} />
@@ -65,16 +51,15 @@ export const AdminMobileNav = () => {
 					</motion.div>
 				) : null}
 			</AnimatePresence>
-			<div className="flex fixed top-0 left-4 z-[51] items-center h-14 lg:hidden">
-				<button
-					type="button"
-					aria-label="Open navigation menu"
-					aria-expanded={sidebarOpen}
-					onClick={() => setSidebarOpen(true)}
-					className="sc-round shrink-0"
-				>
-					<Menu className="size-5" aria-hidden="true" />
-				</button>
+			<div className="flex fixed z-[51] w-full h-16 border-b border-gray-3 bg-gray-1 lg:border-none lg:hidden">
+				<div className="flex gap-3 items-center px-4 w-full h-full">
+					<Link className="block flex-shrink-0" href="/dashboard">
+						<LogoBadge className="block w-auto h-8" />
+					</Link>
+					<div className="flex-1 min-w-0">
+						<DashboardSearch shortcutEnabled={false} />
+					</div>
+				</div>
 			</div>
 		</>
 	);

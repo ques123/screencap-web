@@ -7,15 +7,20 @@ export default function DashboardInner({
 	children: React.ReactNode;
 }) {
 	return (
-		<div className="flex overflow-hidden w-full flex-col flex-1 mt-14 lg:mt-0">
+		<div className="flex overflow-hidden w-full flex-col flex-1 md:mt-0 mt-[126px]">
 			<Top />
 			<main
 				className={
-					"flex relative flex-col flex-1 h-full min-h-0 [grid-area:main]"
+					"flex relative flex-col flex-1 h-full [grid-area:main]"
 				}
 			>
-				{/* Scrolling content panel: white sticker-look panel with a rounded top-left corner */}
-				<div className="sc-panel flex overflow-hidden overflow-y-auto overscroll-contain flex-col flex-1 p-4 h-full min-h-0 relative max-lg:pb-24 lg:px-[26px] lg:py-[22px]">
+				{/* Top cap: renders rounded corner and top/side borders without affecting scroller */}
+				<div
+					aria-hidden
+					className="h-0 rounded-tl-xl border border-b-0 pointer-events-none lg:h-2 bg-gray-2 border-gray-3"
+				/>
+				{/* Scrolling content area shares border/background; top border removed to meet cap */}
+				<div className="flex overflow-hidden overflow-y-auto overscroll-contain flex-col flex-1 p-5 h-full border border-t-0 bg-gray-2 border-gray-3 lg:p-8 relative">
 					<div className="flex flex-col flex-1 gap-4 min-h-fit">{children}</div>
 				</div>
 			</main>

@@ -36,7 +36,7 @@ export const DesktopNav = () => {
 		<motion.aside
 			initial={false}
 			animate={{
-				width: sidebarCollapsed ? 70 : 200,
+				width: sidebarCollapsed ? 70 : 220,
 				transition: {
 					duration: 0.6,
 					type: "spring",
@@ -44,12 +44,11 @@ export const DesktopNav = () => {
 				},
 			}}
 			className={clsx(
-				"hidden relative isolate z-50 flex-1 h-full [grid-area:sidebar] will-change-[width] lg:flex group bg-transparent",
+				"hidden relative z-50 flex-1 h-full [grid-area:sidebar] will-change-[width] lg:flex group bg-transparent",
 			)}
 		>
-			<div aria-hidden className="sc-peaks" />
 			<div className="flex flex-col mx-auto w-full h-full">
-				<div className="flex justify-between items-center px-2.5 pt-3 mb-2 w-full shrink-0 min-h-[44px]">
+				<div className="flex justify-between items-center px-3 pt-5 mb-3.5 w-full truncate shrink-0 min-h-8">
 					{isDeveloperSection ? (
 						<Link
 							href="/dashboard/caps"
@@ -64,23 +63,17 @@ export const DesktopNav = () => {
 							)}
 						</Link>
 					) : (
-						<Link href="/dashboard" aria-label="Screencap home">
-							{sidebarCollapsed ? (
-								<Logo
-									hideLogoName
-									viewBoxDimensions="0 0 40 40"
-									className="w-[120px] h-[40px] mx-auto"
-								/>
-							) : (
-								// biome-ignore lint/performance/noImgElement: fixed small brand image
-								<img
-									src="/screencap/logo-sticker.png"
-									alt="Screencap"
-									width={136}
-									height={42}
-									className="sc-logo"
-								/>
-							)}
+						<Link href="/dashboard">
+							<Logo
+								hideLogoName={sidebarCollapsed}
+								viewBoxDimensions={
+									sidebarCollapsed ? "0 0 40 40" : "0 0 120 40"
+								}
+								className={clsx(
+									"w-[120px] h-[40px]",
+									sidebarCollapsed ? "mx-auto" : "",
+								)}
+							/>
 						</Link>
 					)}
 					<Tooltip
@@ -107,7 +100,7 @@ export const DesktopNav = () => {
 					</Tooltip>
 				</div>
 				<div className="flex overflow-hidden flex-col flex-grow min-h-0">
-					<div className="flex flex-col px-2.5 h-full min-h-0">
+					<div className="flex flex-col px-3 h-full min-h-0">
 						{isDeveloperSection ? (
 							<DeveloperSidebarContent />
 						) : (

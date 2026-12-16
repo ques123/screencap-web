@@ -1,7 +1,8 @@
 "use client";
 
-import { Button, type ButtonProps } from "@cap/ui";
-
+import { Button } from "@cap/ui";
+import { faUpload } from "@fortawesome/free-solid-svg-icons";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { useDashboardContext } from "@/app/(org)/dashboard/Contexts";
@@ -13,13 +14,9 @@ import {
 
 export const UploadCapButton = ({
 	size = "md",
-	variant = "dark",
-	className,
 }: {
 	size?: "sm" | "lg" | "md";
 	grey?: boolean;
-	variant?: ButtonProps["variant"];
-	className?: string;
 }) => {
 	const { user } = useDashboardContext();
 	const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
@@ -43,10 +40,11 @@ export const UploadCapButton = ({
 		<>
 			<Button
 				onClick={handleClick}
-				variant={variant}
-				className={`flex gap-2 items-center ${className ?? ""}`}
+				variant="dark"
+				className="flex gap-2 items-center"
 				size={size}
 			>
+				<FontAwesomeIcon className="size-3.5" icon={faUpload} />
 				Import Media
 			</Button>
 			<UpgradeModal
