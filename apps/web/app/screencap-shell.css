@@ -74,3 +74,91 @@
 .sc-pill--tilt {
 	rotate: -2deg;
 }
+
+/*
+ * Plan box at the foot of the sidebar, shown once the paid plan is on. It is the one brand-forward
+ * piece inside the otherwise plain dashboard (the owner asked for it).
+ */
+.sc-pbox {
+	display: block;
+	background: #fff;
+	border: 2.5px solid var(--sc-navy);
+	border-radius: 15px;
+	padding: 10px 12px 11px;
+	box-shadow: 0 4px 0 var(--sc-navy);
+	rotate: -1.2deg;
+	margin: 0 2px 10px;
+	color: var(--sc-navy);
+	text-decoration: none;
+}
+.sc-pbox:focus-visible {
+	outline: 3px solid var(--sc-accent);
+	outline-offset: 3px;
+}
+.sc-pbox-t {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	font: 800 16px / 1.1 var(--sc-display);
+	letter-spacing: -0.02em;
+	color: var(--sc-navy);
+}
+.sc-pbox-t i {
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	background: var(--sc-rec);
+	flex: none;
+}
+.sc-pbox-p {
+	display: block;
+	font-size: 12.5px;
+	line-height: 1.35;
+	color: var(--sc-body);
+	margin-top: 4px;
+}
+.sc-pbox-a {
+	display: inline-block;
+	margin-top: 5px;
+	font: 800 13px / 1.15 var(--sc-display);
+	color: var(--sc-accent);
+	border-bottom: 2px solid currentColor;
+}
+.sc-pbox--row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 9px 12px;
+}
+.sc-pbox--row .sc-pbox-t {
+	font-size: 15px;
+	white-space: nowrap;
+}
+.sc-pbox--row .sc-pbox-a {
+	margin: 0;
+	font-size: 12.5px;
+	white-space: nowrap;
+}
+.sc-pbox--bad .sc-pbox-a {
+	color: #c32b14;
+}
+.sc-pbox-dot {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 40px;
+	height: 40px;
+	margin: 0 auto;
+	border-radius: 12px;
+	background: #fff;
+	border: 2.5px solid var(--sc-navy);
+	box-shadow: 0 3px 0 var(--sc-navy);
+	color: var(--sc-navy);
+}
+.sc-pbox-dot i {
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	background: var(--sc-rec);
+}

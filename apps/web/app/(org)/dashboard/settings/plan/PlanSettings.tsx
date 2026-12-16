@@ -130,9 +130,6 @@ export function PlanSettings({
 					</section>
 				</div>
 				{errorLine}
-				<p className="sc-plan-line">
-					Accounts created before the paid plan started have Pro at no charge.
-				</p>
 			</div>
 		);
 	}

@@ -361,3 +361,17 @@
 		display: none;
 	}
 }
+
+/*
+ * Plan page only: the dashboard panel normally has a thin cap strip above its scrolling area (it draws
+ * the rounded top-left corner). Here the sky should start flush with the top of the panel, so the cap
+ * is hidden and the scrolling area takes over the rounded corner and the top border. No other page has
+ * .sc-plan-sky, so no other page is affected.
+ */
+main:has(.sc-plan-sky) > [data-sc-panel-cap] {
+	display: none;
+}
+main:has(.sc-plan-sky) > [data-sc-panel-scroll] {
+	border-top-width: 1px;
+	border-top-left-radius: 0.75rem;
+}
