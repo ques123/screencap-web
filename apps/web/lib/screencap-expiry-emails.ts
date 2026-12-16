@@ -64,7 +64,12 @@ const manageUrl = () =>
 
 export async function sendExpiryWarningEmail(input: {
 	to: string;
-	videos: { id: string; name: string; createdAt: Date }[];
+	videos: {
+		id: string;
+		name: string;
+		createdAt: Date;
+		encrypted?: boolean;
+	}[];
 	retentionDays: number;
 }): Promise<boolean> {
 	return sendChecked(

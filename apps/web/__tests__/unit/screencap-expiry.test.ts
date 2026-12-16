@@ -213,8 +213,18 @@ describe("runExpiry", () => {
 		expect(s.deps.sendWarningEmail).toHaveBeenCalledWith({
 			to: "u1@example.com",
 			videos: [
-				{ id: "a", name: "Video a", createdAt: ago(13.5 * DAY) },
-				{ id: "b", name: "Video b", createdAt: ago(13.8 * DAY) },
+				{
+					id: "a",
+					name: "Video a",
+					createdAt: ago(13.5 * DAY),
+					encrypted: false,
+				},
+				{
+					id: "b",
+					name: "Video b",
+					createdAt: ago(13.8 * DAY),
+					encrypted: false,
+				},
 			],
 			retentionDays: 14,
 		});

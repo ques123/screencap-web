@@ -43,6 +43,8 @@ export type ExpiryWarningVideo = {
 	name: string;
 	/** When the video was recorded. The expiry date is this plus retentionDays. */
 	createdAt?: DateInput | null;
+	/** End-to-end encrypted recordings cannot be downloaded from the website. */
+	encrypted?: boolean;
 };
 
 export function ScreencapExpiryWarning({
@@ -79,15 +81,38 @@ export function ScreencapExpiryWarning({
 			? `You recorded it on ${recordedLong}. `
 			: "";
 		const stopPart = expiresLong
-			? `its link stops working on ${expiresLong}`
-			: "its link stops working tomorrow";
+			? `it expires on ${expiresLong}`
+			: "it expires tomorrow";
 		intro = `${recordedPart}${rule}, so ${stopPart}.`;
 	} else if (expiresLong) {
 		const when = sameDay ? `on ${expiresLong}` : `from ${expiresLong}`;
-		intro = `${rule}. These links stop working ${when}.`;
+		intro = `${rule}. These expire ${when}.`;
 	} else {
-		intro = `${rule}. These links stop working tomorrow.`;
+		intro = `${rule}. These expire tomorrow.`;
 	}
+
+	// What expiry means for the owner, stated in full: the video is out of reach, not deleted.
+	const effect = single
+		? "After that, its share link stops working and it leaves your library. You will not be able to watch, edit or download it."
+		: "After that, their share links stop working and they leave your library. You will not be able to watch, edit or download them.";
+	const kept = single
+		? "An expired video is not deleted. If you upgrade later, it comes back to your library and its link works again."
+		: "Expired videos are not deleted. If you upgrade later, they come back to your library and their links work again.";
+	// Downloading is only offered for videos that can be downloaded: encrypted ones cannot.
+	const encryptedCount = videos.filter((v) => v.encrypted === true).length;
+	const before = expiresLong
+		? sameDay
+			? `before ${expiresLong}`
+			: "before they expire"
+		: "before then";
+	let download: string | null;
+	if (encryptedCount === count) download = null;
+	else if (single)
+		download = `Or keep a copy yourself: download it from your library ${before}.`;
+	else if (encryptedCount === 0)
+		download = `Or keep copies yourself: download them from your library ${before}.`;
+	else
+		download = `Or keep copies yourself: download them from your library ${before}. End-to-end encrypted recordings cannot be downloaded.`;
 
 	const name = cleanName(videos[0]?.name ?? "") || "Untitled video";
 	const heading = single ? `${name} expires tomorrow` : subject;
@@ -101,7 +126,8 @@ export function ScreencapExpiryWarning({
 			<Body style={{ margin: 0, padding: 0, backgroundColor: KIT.bg }}>
 				<EmailShell webUrl={webUrl}>
 					<EmailHeading>{heading}</EmailHeading>
-					<EmailParagraph>{intro}</EmailParagraph>
+					<EmailParagraph margin="0 0 10px">{intro}</EmailParagraph>
+					<EmailParagraph>{effect}</EmailParagraph>
 					<DayStrip
 						count={retentionDays}
 						warnDay
@@ -222,6 +248,10 @@ export function ScreencapExpiryWarning({
 					>
 						On Pro, videos do not expire.
 					</div>
+					<EmailParagraph margin="12px 0 0">{kept}</EmailParagraph>
+					{download && (
+						<EmailParagraph margin="10px 0 0">{download}</EmailParagraph>
+					)}
 					{/* No "disable" link: there is no setting for this notice. */}
 					<EmailFooter
 						text={`You get this email because you own ${single ? "this video" : "these videos"}.`}

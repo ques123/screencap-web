@@ -49,6 +49,8 @@ export type ExpiryVideoRow = {
 	name: string;
 	createdAt: Date;
 	warnedAt: Date | null;
+	/** End-to-end encrypted: the warning email must not offer a download for it. */
+	encrypted?: boolean;
 };
 
 export type ExpiryDeps = {
@@ -62,7 +64,12 @@ export type ExpiryDeps = {
 	archiveVideo: (id: string) => Promise<{ ok: boolean; reason?: string }>;
 	sendWarningEmail: (input: {
 		to: string;
-		videos: { id: string; name: string; createdAt: Date }[];
+		videos: {
+			id: string;
+			name: string;
+			createdAt: Date;
+			encrypted?: boolean;
+		}[];
 		retentionDays: number;
 	}) => Promise<boolean>;
 	/** Distinct owners with at least one video created before `before`. */
@@ -194,6 +201,7 @@ export const defaultExpiryDeps: ExpiryDeps = {
 					ownerId: videos.ownerId,
 					name: videos.name,
 					createdAt: videos.createdAt,
+					e2ee: videos.e2ee,
 				})
 				.from(videos)
 				.leftJoin(
@@ -216,6 +224,7 @@ export const defaultExpiryDeps: ExpiryDeps = {
 					name: r.name,
 					createdAt: r.createdAt,
 					warnedAt: null,
+					encrypted: Boolean(r.e2ee),
 				});
 		}
 		return out;
@@ -396,6 +405,7 @@ export async function runExpiry(
 						id: r.videoId,
 						name: r.name,
 						createdAt: r.createdAt,
+						encrypted: r.encrypted === true,
 					})),
 					retentionDays,
 				});
