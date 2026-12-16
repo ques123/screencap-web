@@ -78,16 +78,24 @@ export const UsageButton = memo(
 			}
 			return (
 				<div className="p-3 w-full rounded-xl bg-gray-3">
-					<div className="flex justify-between items-center">
-						<span className="text-xs font-medium text-gray-11">
-							{free ? "Free plan" : "Videos"}
-						</span>
-						<span className="text-xs font-semibold text-gray-12">
-							{free
-								? `Videos expire after ${screencapPlan.retentionDays} days`
-								: "Do not expire"}
-						</span>
-					</div>
+					{free ? (
+						// Two short lines: side by side the label wrapped in the narrow sidebar.
+						<div className="flex flex-col gap-0.5">
+							<span className="text-xs font-semibold text-gray-12">
+								Free plan
+							</span>
+							<span className="text-xs font-medium text-gray-11">
+								{`Videos expire after ${screencapPlan.retentionDays} days`}
+							</span>
+						</div>
+					) : (
+						<div className="flex justify-between items-center">
+							<span className="text-xs font-medium text-gray-11">Videos</span>
+							<span className="text-xs font-semibold text-gray-12">
+								Do not expire
+							</span>
+						</div>
+					)}
 					<Link
 						className="block mt-3"
 						href="/dashboard/settings/plan"
