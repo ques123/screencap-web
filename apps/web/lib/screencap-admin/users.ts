@@ -19,6 +19,7 @@ import {
 } from "@/lib/screencap-archive";
 import {
 	getScreencapPlansForUsers,
+	PRO_SUBSCRIPTION_STATUSES,
 	type ScreencapPlanInfo,
 	type ScreencapPlanReason,
 } from "@/lib/screencap-plan";
@@ -305,6 +306,8 @@ export async function blockUser(
 		if (isAdminEmail(user.email))
 			return { ok: false, error: "Admins cannot be blocked from the panel." };
 		await applyBlock(userId, a.reason ?? null);
+		// A blocked account cannot sign in to cancel, so stop its Pro subscription from renewing.
+		const billing = await stopScreencapRenewal(userId);
 		let notified = false;
 		if (a.notify && a.reason)
 			notified = await sendRemovalNotice({
@@ -324,12 +327,11 @@ export async function blockUser(
 			notified,
 		});
 		await telegramAlert(
-			`Screencap admin: blocked ${user.email} by ${a.adminEmail}. Reason: ${a.reason ?? "none"}`,
+			`Screencap admin: blocked ${user.email} by ${a.adminEmail}. Reason: ${a.reason ?? "none"}.${billing}`,
 		);
 		return {
 			ok: true,
-			message:
-				"User blocked, signed out everywhere, and recordings made private.",
+			message: `User blocked, signed out everywhere, and recordings made private.${billing}`,
 			notified,
 		};
 	} catch (error) {
@@ -395,6 +397,55 @@ export async function signOutEverywhere(
 		console.error("[screencap-admin] signOutEverywhere failed", error);
 		return { ok: false, error: "Could not sign the user out." };
 	}
+}
+
+/**
+ * Sets the user's live Screencap Pro subscription to end at the close of the period already paid for,
+ * so it is never charged again. Returns a sentence for the admin (empty when there is nothing to stop).
+ */
+async function stopScreencapRenewal(userId: string): Promise<string> {
+	try {
+		const [row] = await db()
+			.select()
+			.from(screencapSubscriptions)
+			.where(eq(screencapSubscriptions.userId, userId as UserId))
+			.limit(1);
+		if (
+			!row?.stripeSubscriptionId ||
+			!row.status ||
+			!PRO_SUBSCRIPTION_STATUSES.includes(row.status) ||
+			row.cancelAtPeriodEnd
+		)
+			return "";
+		if (!screencapStripeAvailable())
+			return " Their Pro subscription could not be stopped (Stripe is not configured): cancel it in Stripe.";
+		await screencapStripe().subscriptions.update(row.stripeSubscriptionId, {
+			cancel_at_period_end: true,
+		});
+		await db()
+			.update(screencapSubscriptions)
+			.set({ cancelAtPeriodEnd: true })
+			.where(eq(screencapSubscriptions.userId, userId as UserId));
+		return " Their Pro subscription will not renew.";
+	} catch (error) {
+		console.error("[screencap-admin] could not stop renewal", error);
+		return " Their Pro subscription could NOT be stopped: cancel it in Stripe.";
+	}
+}
+
+/** True when the user pays for Pro and the subscription is not already set to end. */
+async function hasRenewingSubscription(userId: string): Promise<boolean> {
+	const [row] = await db()
+		.select()
+		.from(screencapSubscriptions)
+		.where(eq(screencapSubscriptions.userId, userId as UserId))
+		.limit(1);
+	return Boolean(
+		row?.stripeSubscriptionId &&
+			row.status &&
+			PRO_SUBSCRIPTION_STATUSES.includes(row.status) &&
+			!row.cancelAtPeriodEnd,
+	);
 }
 
 /** Best effort: cancels the user's Screencap Pro subscription in Stripe now and drops the row. */
@@ -569,6 +620,14 @@ export async function setProOverride(
 			return { ok: false, error: "Unknown plan setting." };
 		const user = await findUser(userId);
 		if (!user) return { ok: false, error: "User not found." };
+		// Giving Pro or forcing Free would leave a paying user charged for a plan they no longer get
+		// through the subscription. Stop the renewal first (Stripe or the user's Manage billing).
+		if (override !== null && (await hasRenewingSubscription(userId)))
+			return {
+				ok: false,
+				error:
+					"This user pays for Pro and it renews. Cancel or end their subscription in Stripe first, then set the plan.",
+			};
 		await upsertAdminRow(userId, { proOverride: override });
 		// A warning from before this change must not let a later archive skip a fresh warning.
 		await clearExpiryWarningsForUser(userId);

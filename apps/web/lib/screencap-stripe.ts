@@ -4,6 +4,7 @@ import { screencapSubscriptions, type users } from "@cap/database/schema";
 import { serverEnv } from "@cap/env";
 import { eq } from "drizzle-orm";
 import Stripe from "stripe";
+import { telegramAlert } from "@/lib/screencap-admin/audit";
 import {
 	clearExpiryWarningsForUser,
 	restoreArchivedVideosForUser,
@@ -76,7 +77,7 @@ export async function storeScreencapCustomerId(
  */
 export async function syncScreencapSubscription(
 	userId: string,
-	opts?: { stripe?: Stripe },
+	opts?: { stripe?: Stripe; alert?: (text: string) => Promise<void> },
 ): Promise<{ status: string | null }> {
 	const priceId = screencapPriceId();
 	if (!priceId) return { status: null };
@@ -112,14 +113,33 @@ export async function syncScreencapSubscription(
 				s.items.data.some((i) => i.price.id === priceId),
 		)
 		.sort((a, b) => a.created - b.created);
-	if (liveOnPrice.length > 1)
-		console.error(
-			`[screencap-stripe] user ${userId} has ${liveOnPrice.length} live subscriptions on our price; extra ids to refund by hand: ${liveOnPrice
-				.slice(1)
-				.map((s) => s.id)
-				.join(", ")}`,
-		);
-	const mirrored = liveOnPrice[0] ?? sub;
+	// Two live subscriptions on our price means the user paid twice (e.g. two checkouts finished at
+	// once). Keep one (the oldest that is not already set to end), cancel the rest now so they are never
+	// charged again, and alert the admin to refund the extra first payment by hand.
+	const keep =
+		liveOnPrice.find((s) => !s.cancel_at_period_end) ?? liveOnPrice[0];
+	if (keep && liveOnPrice.length > 1) {
+		const extras = liveOnPrice.filter((s) => s.id !== keep.id);
+		const cancelled: string[] = [];
+		const failed: string[] = [];
+		for (const extra of extras) {
+			try {
+				await client.subscriptions.cancel(extra.id);
+				cancelled.push(extra.id);
+			} catch (error) {
+				console.error(
+					"[screencap-stripe] could not cancel duplicate",
+					extra.id,
+					error,
+				);
+				failed.push(extra.id);
+			}
+		}
+		const note = `Screencap billing: user ${userId} had ${liveOnPrice.length} Pro subscriptions at once. Kept ${keep.id}.${cancelled.length ? ` Cancelled ${cancelled.join(", ")}: refund its first payment by hand in Stripe.` : ""}${failed.length ? ` Could NOT cancel ${failed.join(", ")}: cancel and refund by hand.` : ""}`;
+		console.error(`[screencap-stripe] ${note}`);
+		await (opts?.alert ?? telegramAlert)(note);
+	}
+	const mirrored = keep ?? sub;
 
 	if (!mirrored) {
 		await db()

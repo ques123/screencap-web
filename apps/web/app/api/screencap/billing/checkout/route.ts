@@ -4,6 +4,7 @@ import { screencapSubscriptions, type users } from "@cap/database/schema";
 import { serverEnv } from "@cap/env";
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
+import type Stripe from "stripe";
 import {
 	getScreencapPlan,
 	PRO_SUBSCRIPTION_STATUSES,
@@ -17,6 +18,41 @@ import {
 } from "@/lib/screencap-stripe";
 
 export const dynamic = "force-dynamic";
+
+const CHECKOUT_WINDOW_MS = 10 * 60 * 1000;
+
+/** Best effort: expires the customer's other open checkout sessions that are older than `keep`. */
+async function expireOlderOpenCheckouts(
+	stripe: Stripe,
+	customerId: string,
+	keep: Stripe.Checkout.Session,
+) {
+	try {
+		const open = await stripe.checkout.sessions.list({
+			customer: customerId,
+			status: "open",
+			limit: 20,
+		});
+		for (const s of open.data) {
+			if (s.id === keep.id) continue;
+			// Only older ones: two requests racing each other then never expire each other's session.
+			if (
+				s.created > keep.created ||
+				(s.created === keep.created && s.id > keep.id)
+			)
+				continue;
+			await stripe.checkout.sessions.expire(s.id).catch((error: unknown) => {
+				console.error(
+					"[screencap-billing] could not expire checkout",
+					s.id,
+					error,
+				);
+			});
+		}
+	} catch (error) {
+		console.error("[screencap-billing] could not list open checkouts", error);
+	}
+}
 
 async function readRow(userId: string) {
 	const [row] = await db()
@@ -64,7 +100,9 @@ export async function POST() {
 	// An admin forced this account to Free: paying would not change its plan.
 	if (plan.reason === "forced_free")
 		return NextResponse.json(
-			{ error: "Your plan was set by support. Please contact us to change it." },
+			{
+				error: "Your plan was set by support. Please contact us to change it.",
+			},
 			{ status: 409 },
 		);
 	// Early members and accounts given Pro by an admin must never be charged for what they have.
@@ -118,15 +156,28 @@ export async function POST() {
 			await storeScreencapCustomerId(String(user.id), customerId);
 		}
 
-		const session = await stripe.checkout.sessions.create({
-			mode: "subscription",
+		// One open checkout per customer, so two tabs can never pay for two subscriptions:
+		// clicks within the same 10 minutes share one session (idempotency key), and a newer session
+		// expires every older open one for the customer.
+		const params = {
+			mode: "subscription" as const,
 			customer: customerId,
 			line_items: [{ price: priceId, quantity: 1 }],
 			client_reference_id: String(user.id),
 			subscription_data: { metadata: { userId: String(user.id) } },
 			success_url: `${returnUrl}?upgraded=1`,
 			cancel_url: returnUrl,
+		};
+		const bucket = Math.floor(Date.now() / CHECKOUT_WINDOW_MS);
+		let session = await stripe.checkout.sessions.create(params, {
+			idempotencyKey: `screencap-checkout-${String(user.id)}-${customerId}-${bucket}`,
 		});
+		// The shared session may already be finished or expired (a replay returns it as it is now).
+		if (session.status !== "open" || !session.url)
+			session = await stripe.checkout.sessions.create(params, {
+				idempotencyKey: `screencap-checkout-${String(user.id)}-${customerId}-${bucket}-${Date.now()}`,
+			});
+		await expireOlderOpenCheckouts(stripe, customerId, session);
 		if (!session.url)
 			return NextResponse.json(
 				{ error: "Could not start checkout." },

@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
 	restore: vi.fn(),
 	customersDel: vi.fn(),
 	subsCancel: vi.fn(),
+	subsUpdate: vi.fn(),
 	deletes: [] as string[],
 }));
 
@@ -24,14 +25,16 @@ function chain(): unknown {
 }
 
 vi.mock("server-only", () => ({}));
-vi.mock("@cap/database", () => ({
-	db: () => ({
+vi.mock("@cap/database", () => {
+	const handle = {
 		select: () => chain(),
 		insert: () => chain(),
 		update: () => chain(),
 		delete: () => chain(),
-	}),
-}));
+		transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(handle),
+	};
+	return { db: () => handle };
+});
 vi.mock("@cap/database/schema", () => {
 	const table = () =>
 		new Proxy({}, { get: (_t, k) => ({ col: String(k) }) }) as object;
@@ -63,12 +66,13 @@ vi.mock("@/lib/screencap-archive", () => ({
 }));
 vi.mock("@/lib/screencap-plan", () => ({
 	getScreencapPlansForUsers: vi.fn(),
+	PRO_SUBSCRIPTION_STATUSES: ["active", "trialing", "past_due"],
 }));
 vi.mock("@/lib/screencap-stripe", () => ({
 	screencapStripeAvailable: () => true,
 	screencapStripe: () => ({
 		customers: { del: mocks.customersDel },
-		subscriptions: { cancel: mocks.subsCancel },
+		subscriptions: { cancel: mocks.subsCancel, update: mocks.subsUpdate },
 	}),
 }));
 vi.mock("@/lib/screencap-admin/access", () => ({ isAdminEmail: () => false }));
@@ -94,7 +98,11 @@ vi.mock("@/lib/screencap-admin/sources", () => ({
 	getUserSource: vi.fn(),
 }));
 
-import { deleteAccount, setProOverride } from "@/lib/screencap-admin/users";
+import {
+	blockUser,
+	deleteAccount,
+	setProOverride,
+} from "@/lib/screencap-admin/users";
 
 describe("admin plan changes and account deletion", () => {
 	beforeEach(() => {
@@ -139,5 +147,86 @@ describe("admin plan changes and account deletion", () => {
 		];
 		await deleteAccount("u1", { adminEmail: "admin@x.co" } as never);
 		expect(mocks.clear).toHaveBeenCalledWith("u1");
+	});
+
+	const paying = {
+		stripeSubscriptionId: "sub_1",
+		status: "active",
+		cancelAtPeriodEnd: false,
+	};
+
+	it("refuses to give Pro or force Free while the user's paid subscription renews", async () => {
+		for (const override of ["pro", "free"] as const) {
+			mocks.rows = [[{ id: "u1", email: "a@b.co" }], [paying]];
+			const r = await setProOverride("u1", override, "admin@x.co");
+			expect(r.ok).toBe(false);
+			expect(String((r as { error?: string }).error)).toContain("pays for Pro");
+		}
+		expect(mocks.restore).not.toHaveBeenCalled();
+	});
+
+	it("allows the change once the subscription is set to end", async () => {
+		mocks.rows = [
+			[{ id: "u1", email: "a@b.co" }],
+			[{ ...paying, cancelAtPeriodEnd: true }],
+		];
+		const r = await setProOverride("u1", "free", "admin@x.co");
+		expect(r.ok).toBe(true);
+	});
+
+	it("allows going back to automatic even while paying", async () => {
+		mocks.rows = [[{ id: "u1", email: "a@b.co" }]];
+		const r = await setProOverride("u1", null, "admin@x.co");
+		expect(r.ok).toBe(true);
+	});
+
+	// Block = find the user, then six writes inside the transaction, then the subscription lookup.
+	const blockRows = (sub: unknown[]) => [
+		[{ id: "u1", email: "a@b.co" }],
+		[],
+		[],
+		[],
+		[],
+		[],
+		[],
+		sub,
+		[],
+	];
+
+	it("blocking a paying user stops their subscription from renewing", async () => {
+		mocks.rows = blockRows([paying]);
+		mocks.subsUpdate.mockResolvedValue({});
+		const r = await blockUser("u1", {
+			adminEmail: "admin@x.co",
+			reason: "AUP 3",
+		});
+		expect(r.ok).toBe(true);
+		expect(mocks.subsUpdate).toHaveBeenCalledWith("sub_1", {
+			cancel_at_period_end: true,
+		});
+		expect(mocks.subsCancel).not.toHaveBeenCalled();
+		expect(String((r as { message?: string }).message)).toContain(
+			"will not renew",
+		);
+	});
+
+	it("blocking still succeeds, and says so, when Stripe refuses", async () => {
+		mocks.rows = blockRows([paying]);
+		mocks.subsUpdate.mockRejectedValue(new Error("stripe down"));
+		const r = await blockUser("u1", { adminEmail: "admin@x.co" });
+		expect(r.ok).toBe(true);
+		expect(String((r as { message?: string }).message)).toContain(
+			"could NOT be stopped",
+		);
+	});
+
+	it("blocking a user who does not pay touches nothing in Stripe", async () => {
+		mocks.rows = blockRows([]);
+		const r = await blockUser("u1", { adminEmail: "admin@x.co" });
+		expect(r.ok).toBe(true);
+		expect(mocks.subsUpdate).not.toHaveBeenCalled();
+		expect(String((r as { message?: string }).message)).not.toContain(
+			"subscription",
+		);
 	});
 });

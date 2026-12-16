@@ -6,6 +6,8 @@ const mocks = vi.hoisted(() => ({
 	plan: { plan: "free", reason: "free" } as { plan: string; reason: string },
 	rows: [] as unknown[][],
 	checkoutCreate: vi.fn(),
+	checkoutList: vi.fn(),
+	checkoutExpire: vi.fn(),
 	portalCreate: vi.fn(),
 	customerCreate: vi.fn(),
 	customerRetrieve: vi.fn(),
@@ -48,7 +50,13 @@ vi.mock("@/lib/screencap-stripe", () => ({
 			create: mocks.customerCreate,
 			retrieve: mocks.customerRetrieve,
 		},
-		checkout: { sessions: { create: mocks.checkoutCreate } },
+		checkout: {
+			sessions: {
+				create: mocks.checkoutCreate,
+				list: mocks.checkoutList,
+				expire: mocks.checkoutExpire,
+			},
+		},
 		billingPortal: { sessions: { create: mocks.portalCreate } },
 	}),
 }));
@@ -64,7 +72,14 @@ describe("screencap checkout route", () => {
 		mocks.rows = [];
 		mocks.customerRetrieve.mockResolvedValue({ id: "cus_1" });
 		mocks.customerCreate.mockResolvedValue({ id: "cus_new" });
-		mocks.checkoutCreate.mockResolvedValue({ url: "https://checkout.test/x" });
+		mocks.checkoutCreate.mockResolvedValue({
+			id: "cs_new",
+			created: 1000,
+			status: "open",
+			url: "https://checkout.test/x",
+		});
+		mocks.checkoutList.mockResolvedValue({ data: [] });
+		mocks.checkoutExpire.mockResolvedValue({});
 		mocks.portalCreate.mockResolvedValue({ url: "https://portal.test/x" });
 	});
 
@@ -171,5 +186,64 @@ describe("screencap checkout route", () => {
 		expect(mocks.customerCreate.mock.calls[0]?.[1]).toEqual({
 			idempotencyKey: expect.stringContaining("user_1"),
 		});
+	});
+
+	it("gives clicks in the same 10 minutes one shared checkout (idempotency key per user, customer and window)", async () => {
+		mocks.rows = [[], []];
+		await POST();
+		const [params, options] = mocks.checkoutCreate.mock.calls[0] ?? [];
+		expect(params).toMatchObject({ customer: "cus_new", mode: "subscription" });
+		expect(String(options?.idempotencyKey)).toMatch(
+			/^screencap-checkout-user_1-cus_new-\d+$/,
+		);
+	});
+
+	it("expires the customer's older open checkouts, never a newer one", async () => {
+		mocks.rows = [[], [{ stripeCustomerId: "cus_1" }]];
+		mocks.checkoutList.mockResolvedValue({
+			data: [
+				{ id: "cs_old", created: 900 },
+				{ id: "cs_new", created: 1000 },
+				{ id: "cs_newer", created: 1100 },
+			],
+		});
+		const res = await POST();
+		expect(res.status).toBe(200);
+		expect(mocks.checkoutList).toHaveBeenCalledWith(
+			expect.objectContaining({ customer: "cus_1", status: "open" }),
+		);
+		expect(mocks.checkoutExpire).toHaveBeenCalledTimes(1);
+		expect(mocks.checkoutExpire).toHaveBeenCalledWith("cs_old");
+	});
+
+	it("makes a fresh session when the shared one is no longer open", async () => {
+		mocks.rows = [[], []];
+		mocks.checkoutCreate
+			.mockResolvedValueOnce({
+				id: "cs_done",
+				created: 900,
+				status: "expired",
+				url: null,
+			})
+			.mockResolvedValueOnce({
+				id: "cs_fresh",
+				created: 1000,
+				status: "open",
+				url: "https://checkout.test/fresh",
+			});
+		const res = await POST();
+		expect(await res.json()).toEqual({ url: "https://checkout.test/fresh" });
+		expect(mocks.checkoutCreate).toHaveBeenCalledTimes(2);
+		const k1 = String(mocks.checkoutCreate.mock.calls[0]?.[1]?.idempotencyKey);
+		const k2 = String(mocks.checkoutCreate.mock.calls[1]?.[1]?.idempotencyKey);
+		expect(k2).not.toBe(k1);
+	});
+
+	it("still returns the checkout when listing or expiring old ones fails", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		mocks.rows = [[], []];
+		mocks.checkoutList.mockRejectedValue(new Error("no permission"));
+		const res = await POST();
+		expect(await res.json()).toEqual({ url: "https://checkout.test/x" });
 	});
 });
