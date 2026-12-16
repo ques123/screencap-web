@@ -223,7 +223,9 @@ export function ScreencapExpiryWarning({
 							</tbody>
 						</table>
 					)}
-					<UpgradeButton href={`${webUrl}/dashboard/settings/plan`} />
+					<UpgradeButton
+						href={`${webUrl}/dashboard/settings/plan?from=warning-email`}
+					/>
 					<div
 						style={{
 							marginTop: "14px",

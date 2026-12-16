@@ -301,7 +301,7 @@ export const Settings = () => {
 						</CardDescription>
 					</div>
 					<Button
-						href="/dashboard/settings/plan"
+						href="/dashboard/settings/plan?from=settings"
 						size="sm"
 						variant="gray"
 						icon={<CreditCard className="size-4" />}

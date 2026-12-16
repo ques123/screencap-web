@@ -115,7 +115,7 @@ export const UsageButton = memo(
 					<Tooltip position="right" content={state.summary}>
 						<Link
 							className="block mx-auto w-fit rounded-xl outline-none focus-visible:outline-[3px] focus-visible:outline-[var(--sc-accent)]"
-							href="/dashboard/settings/plan"
+							href="/dashboard/settings/plan?from=sidebar"
 							onClick={toggleMobileNav}
 							aria-label={state.summary}
 						>
@@ -132,7 +132,7 @@ export const UsageButton = memo(
 			}
 			return (
 				<Link
-					href="/dashboard/settings/plan"
+					href="/dashboard/settings/plan?from=sidebar"
 					onClick={toggleMobileNav}
 					className={clsx(
 						"sc-pbox",

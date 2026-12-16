@@ -4,7 +4,9 @@ import { videos } from "@cap/database/schema";
 import { and, count, eq, lte } from "drizzle-orm";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { getScreencapPlan } from "@/lib/screencap-plan";
+import { alertUpgradeView } from "@/lib/screencap-pro-alerts";
 import {
 	screencapStripeAvailable,
 	syncScreencapSubscription,
@@ -41,9 +43,9 @@ async function countExpiringSoon(userId: string, retentionDays: number) {
 export default async function PlanPage({
 	searchParams,
 }: {
-	searchParams: Promise<{ upgraded?: string }>;
+	searchParams: Promise<{ upgraded?: string; from?: string }>;
 }) {
-	const { upgraded } = await searchParams;
+	const { upgraded, from } = await searchParams;
 	const user = await getCurrentUser();
 	if (!user) redirect("/login");
 	if (screencapStripeAvailable()) {
@@ -66,6 +68,13 @@ export default async function PlanPage({
 	});
 	if (plan.reason === "not_launched") redirect("/dashboard/settings/account");
 	const isFree = plan.reason === "free" || plan.reason === "forced_free";
+	// Founder alert (Telegram): a free user opened the upgrade screen. After the response, never throws.
+	if (isFree) {
+		const userId = String(user.id);
+		after(() =>
+			alertUpgradeView(userId, typeof from === "string" ? from : null),
+		);
+	}
 	const expiringSoon = isFree
 		? await countExpiringSoon(String(user.id), plan.retentionDays).catch(
 				() => 0,

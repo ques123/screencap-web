@@ -310,7 +310,7 @@ export const Caps = ({
 							)}
 						</b>{" "}
 						On Pro, videos do not expire. $5 a month.{" "}
-						<Link href="/dashboard/settings/plan">See Pro</Link>
+						<Link href="/dashboard/settings/plan?from=library">See Pro</Link>
 					</span>
 				</p>
 			)}

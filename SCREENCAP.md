@@ -210,4 +210,11 @@ recordings and about 25 other gates) for everyone.
   Blocking a paying user sets their subscription to end at the period already paid for. Giving Pro or forcing Free
   is refused while a paid subscription renews. Never change `SCREENCAP_STRIPE_PRICE_ID` while subscribers exist:
   only subscriptions on that exact price count as Pro, so everyone on the old price would drop to Free.
+- **Founder alerts (Telegram, @CliffTheBot).** `apps/web/lib/screencap-pro-alerts.ts`, same `TELEGRAM_ALERT_*` pair as
+  the sign-up alerts, modelled on BulkUnfollow. "👀 Opened the upgrade screen": a Free user loads
+  `/dashboard/settings/plan` (sent after the response, once per user per hour, in-memory so a restart can repeat one);
+  links into the page carry `?from=` (sidebar, library, settings, expired, warning-email, expired-email) to say where
+  from. "💰 New Pro sale: <price>": the sync moves the stored status from not live to live with one conditional UPDATE
+  (`claimNewSale`), so the webhook and the plan page's own sync never both alert. Each names the person (name, email,
+  account age, video count) and links the admin user page. Neither ever fails the request.
 - **Wording.** Emails and pages say a video "expires". They never say it is deleted, because the archived copy is kept. They also never say or hint that an expired video comes back when the owner upgrades (Chris, 2026-12-16): no "not deleted", "comes back", "works again" or "archived" in any email or page. The render test enforces it for emails.

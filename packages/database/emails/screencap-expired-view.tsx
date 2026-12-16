@@ -87,7 +87,9 @@ export function ScreencapExpiredView({
 					<EmailParagraph margin="18px 0 22px">
 						{`On the free plan, videos are available for ${retentionDays} days. On Pro, videos do not expire.`}
 					</EmailParagraph>
-					<UpgradeButton href={`${webUrl}/dashboard/settings/plan`} />
+					<UpgradeButton
+						href={`${webUrl}/dashboard/settings/plan?from=expired-email`}
+					/>
 					<div
 						style={{
 							marginTop: "14px",

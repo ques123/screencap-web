@@ -10,6 +10,7 @@ import {
 	restoreArchivedVideosForUser,
 } from "@/lib/screencap-archive";
 import { getScreencapPlan } from "@/lib/screencap-plan";
+import { alertNewSale, claimNewSale } from "@/lib/screencap-pro-alerts";
 
 type UserId = typeof users.$inferSelect.id;
 
@@ -80,6 +81,8 @@ export async function syncScreencapSubscription(
 	opts?: {
 		stripe?: Stripe;
 		record?: typeof logAdminAction;
+		claimSale?: typeof claimNewSale;
+		alertSale?: typeof alertNewSale;
 	},
 ): Promise<{ status: string | null }> {
 	const priceId = screencapPriceId();
@@ -191,6 +194,19 @@ export async function syncScreencapSubscription(
 			| undefined
 	)?.current_period_end;
 	const periodEnd = mirrored.current_period_end ?? itemEnd ?? null;
+	// A new paying customer: the stored status moves from not live to live. The claim is one
+	// conditional UPDATE, so only one of the webhook and the plan page's sync alerts.
+	let newSale = false;
+	if (LIVE_STATUSES.includes(mirrored.status)) {
+		try {
+			newSale = await (opts?.claimSale ?? claimNewSale)(
+				userId,
+				mirrored.status,
+			);
+		} catch (error) {
+			console.error("[screencap-stripe] sale claim failed", error);
+		}
+	}
 	await db()
 		.update(screencapSubscriptions)
 		.set({
@@ -206,5 +222,14 @@ export async function syncScreencapSubscription(
 	if (plan.plan === "pro") await clearExpiryWarningsForUser(userId);
 	if (plan.plan === "pro" && plan.reason === "subscribed")
 		await restoreArchivedVideosForUser(userId);
+	if (newSale) {
+		const item = mirrored.items.data.find((i) => i.price.id === priceId);
+		// Fire and forget: never hold up the webhook or the plan page for Telegram.
+		void (opts?.alertSale ?? alertNewSale)(userId, {
+			unitAmount: item?.price.unit_amount ?? null,
+			currency: item?.price.currency ?? null,
+			interval: item?.price.recurring?.interval ?? null,
+		});
+	}
 	return { status: mirrored.status };
 }

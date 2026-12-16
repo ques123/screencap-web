@@ -72,7 +72,7 @@ export function ExpiredVideoView({
 						<p>
 							On the free plan, videos are available for {retentionDays} days.{" "}
 							<a
-								href="/dashboard/settings/plan"
+								href="/dashboard/settings/plan?from=expired"
 								target="_blank"
 								rel="noreferrer"
 								style={{
@@ -121,7 +121,7 @@ export function ExpiredVideoView({
 						</div>
 					</div>
 					<a
-						href="/dashboard/settings/plan"
+						href="/dashboard/settings/plan?from=expired"
 						className="sc-btn sc-btn--dark sc-btn--lg"
 					>
 						<span className="sc-rd" />

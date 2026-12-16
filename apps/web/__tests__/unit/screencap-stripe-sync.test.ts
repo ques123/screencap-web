@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
 	clearWarnings: vi.fn(),
 	plan: vi.fn(),
 	list: vi.fn(),
+	claimSale: vi.fn(),
+	alertSale: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
@@ -42,6 +44,10 @@ vi.mock("@/lib/screencap-archive", () => ({
 	clearExpiryWarningsForUser: mocks.clearWarnings,
 }));
 vi.mock("@/lib/screencap-plan", () => ({ getScreencapPlan: mocks.plan }));
+vi.mock("@/lib/screencap-pro-alerts", () => ({
+	claimNewSale: mocks.claimSale,
+	alertNewSale: mocks.alertSale,
+}));
 
 import { syncScreencapSubscription } from "@/lib/screencap-stripe";
 
@@ -63,6 +69,68 @@ describe("syncScreencapSubscription", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mocks.rows = [];
+		mocks.claimSale.mockResolvedValue(false);
+	});
+
+	it("alerts a new sale once, with the price, when the claim wins", async () => {
+		mocks.rows = [[{ stripeCustomerId: "cus_1" }]];
+		mocks.list.mockResolvedValue({
+			data: [
+				sub({
+					items: {
+						data: [
+							{
+								price: {
+									id: "price_ours",
+									unit_amount: 500,
+									currency: "usd",
+									recurring: { interval: "month" },
+								},
+							},
+						],
+					},
+				}),
+			],
+		});
+		mocks.plan.mockResolvedValue({ plan: "pro", reason: "subscribed" });
+		mocks.claimSale.mockResolvedValue(true);
+		await syncScreencapSubscription("user_1", { stripe });
+		expect(mocks.claimSale).toHaveBeenCalledWith("user_1", "active");
+		expect(mocks.alertSale).toHaveBeenCalledTimes(1);
+		expect(mocks.alertSale).toHaveBeenCalledWith("user_1", {
+			unitAmount: 500,
+			currency: "usd",
+			interval: "month",
+		});
+	});
+
+	it("does not alert when the claim is lost (already live, or another sync won)", async () => {
+		mocks.rows = [[{ stripeCustomerId: "cus_1" }]];
+		mocks.list.mockResolvedValue({ data: [sub()] });
+		mocks.plan.mockResolvedValue({ plan: "pro", reason: "subscribed" });
+		await syncScreencapSubscription("user_1", { stripe });
+		expect(mocks.alertSale).not.toHaveBeenCalled();
+	});
+
+	it("never claims or alerts for a subscription that is not live", async () => {
+		mocks.rows = [[{ stripeCustomerId: "cus_1" }]];
+		mocks.list.mockResolvedValue({ data: [sub({ status: "incomplete" })] });
+		mocks.plan.mockResolvedValue({ plan: "free", reason: "free" });
+		await syncScreencapSubscription("user_1", { stripe });
+		expect(mocks.claimSale).not.toHaveBeenCalled();
+		expect(mocks.alertSale).not.toHaveBeenCalled();
+	});
+
+	it("still syncs when the sale claim throws", async () => {
+		mocks.rows = [[{ stripeCustomerId: "cus_1" }]];
+		mocks.list.mockResolvedValue({ data: [sub()] });
+		mocks.plan.mockResolvedValue({ plan: "pro", reason: "subscribed" });
+		mocks.claimSale.mockRejectedValue(new Error("db down"));
+		await syncScreencapSubscription("user_1", { stripe });
+		expect(mocks.set).toHaveBeenCalledWith(
+			expect.objectContaining({ status: "active" }),
+		);
+		expect(mocks.alertSale).not.toHaveBeenCalled();
 	});
 
 	it("upserts an active subscription and restores videos", async () => {
