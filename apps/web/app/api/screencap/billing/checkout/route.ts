@@ -13,9 +13,21 @@ import {
 	screencapStripe,
 	screencapStripeAvailable,
 	storeScreencapCustomerId,
+	syncScreencapSubscription,
 } from "@/lib/screencap-stripe";
 
 export const dynamic = "force-dynamic";
+
+async function readRow(userId: string) {
+	const [row] = await db()
+		.select()
+		.from(screencapSubscriptions)
+		.where(
+			eq(screencapSubscriptions.userId, userId as typeof users.$inferSelect.id),
+		)
+		.limit(1);
+	return row;
+}
 
 export async function POST() {
 	const user = await getCurrentUser();
@@ -28,11 +40,32 @@ export async function POST() {
 			{ error: "Billing is not available yet." },
 			{ status: 503 },
 		);
-	const plan = await getScreencapPlan(user.id);
+	let plan = await getScreencapPlan(user.id);
 	if (plan.reason === "not_launched")
 		return NextResponse.json(
 			{ error: "Billing is not available yet." },
 			{ status: 503 },
+		);
+	// A subscription that exists in Stripe but has not reached us yet must send the user to the
+	// portal, never to a second checkout: sync first and look again.
+	try {
+		const stored = await readRow(String(user.id));
+		if (stored?.stripeCustomerId) {
+			await syncScreencapSubscription(String(user.id));
+			plan = await getScreencapPlan(user.id);
+		}
+	} catch (error) {
+		console.error("[screencap-billing] pre-checkout sync failed", error);
+		return NextResponse.json(
+			{ error: "Could not start checkout." },
+			{ status: 500 },
+		);
+	}
+	// An admin forced this account to Free: paying would not change its plan.
+	if (plan.reason === "forced_free")
+		return NextResponse.json(
+			{ error: "Your plan was set by support. Please contact us to change it." },
+			{ status: 409 },
 		);
 	// Early members and accounts given Pro by an admin must never be charged for what they have.
 	if (plan.plan === "pro" && plan.reason !== "subscribed")
@@ -45,18 +78,10 @@ export async function POST() {
 		const stripe = screencapStripe();
 		const webUrl = serverEnv().WEB_URL;
 		const returnUrl = `${webUrl}/dashboard/settings/plan`;
-		const [row] = await db()
-			.select()
-			.from(screencapSubscriptions)
-			.where(
-				eq(
-					screencapSubscriptions.userId,
-					user.id as typeof users.$inferSelect.id,
-				),
-			)
-			.limit(1);
+		const row = await readRow(String(user.id));
 
 		let customerId = row?.stripeCustomerId ?? null;
+		const replacedCustomerId = customerId;
 		if (
 			customerId &&
 			row?.stripeSubscriptionId &&
@@ -81,10 +106,14 @@ export async function POST() {
 			if (!existing || existing.deleted) customerId = null;
 		}
 		if (!customerId) {
-			const customer = await stripe.customers.create({
-				email: user.email,
-				metadata: { userId: String(user.id) },
-			});
+			// The idempotency key makes two simultaneous requests share one customer (it includes the
+			// customer being replaced, so a later replacement is not served the old answer).
+			const customer = await stripe.customers.create(
+				{ email: user.email, metadata: { userId: String(user.id) } },
+				{
+					idempotencyKey: `screencap-customer-${String(user.id)}-${replacedCustomerId ?? "first"}`,
+				},
+			);
 			customerId = customer.id;
 			await storeScreencapCustomerId(String(user.id), customerId);
 		}

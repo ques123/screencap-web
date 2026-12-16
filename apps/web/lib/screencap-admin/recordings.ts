@@ -11,9 +11,11 @@ import {
 	screencapReports,
 	screencapVideoClients,
 	users,
+	videoEdits,
 	videoProcessingJobs,
 	videos,
 	videoUploads,
+	videoViewerGrants,
 	videoViews,
 } from "@cap/database/schema";
 import { serverEnv } from "@cap/env";
@@ -52,9 +54,15 @@ function likePattern(q: string): string {
 /** Revives a JSON snapshot of a row (Dates became strings) so it can be re-inserted. */
 export function snapshotToRow(
 	snapshot: Record<string, unknown>,
-	table: "videos" | "video_uploads",
+	table: "videos" | "video_uploads" | "video_edits" | "video_viewer_grants",
 ): Record<string, unknown> {
-	const cols = getTableColumns(table === "videos" ? videos : videoUploads);
+	const tables = {
+		videos,
+		video_uploads: videoUploads,
+		video_edits: videoEdits,
+		video_viewer_grants: videoViewerGrants,
+	};
+	const cols = getTableColumns(tables[table]);
 	const out: Record<string, unknown> = {};
 	for (const [key, col] of Object.entries(cols)) {
 		if (!(key in snapshot)) continue;

@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
 	customerCreate: vi.fn(),
 	customerRetrieve: vi.fn(),
 	store: vi.fn(),
+	sync: vi.fn(),
 }));
 
 vi.mock("@cap/database/auth/session", () => ({
@@ -41,6 +42,7 @@ vi.mock("@/lib/screencap-stripe", () => ({
 	screencapPriceId: () => "price_from_env",
 	screencapStripeAvailable: () => mocks.available,
 	storeScreencapCustomerId: mocks.store,
+	syncScreencapSubscription: mocks.sync,
 	screencapStripe: () => ({
 		customers: {
 			create: mocks.customerCreate,
@@ -104,14 +106,16 @@ describe("screencap checkout route", () => {
 	});
 
 	it("reuses a stored customer that Stripe still knows", async () => {
-		mocks.rows = [[{ stripeCustomerId: "cus_1", status: "canceled" }]];
+		const r = { stripeCustomerId: "cus_1", status: "canceled" };
+		mocks.rows = [[r], [r]];
 		await POST();
 		expect(mocks.customerCreate).not.toHaveBeenCalled();
 		expect(mocks.checkoutCreate.mock.calls[0]?.[0].customer).toBe("cus_1");
 	});
 
 	it("replaces a stored customer that Stripe no longer knows", async () => {
-		mocks.rows = [[{ stripeCustomerId: "cus_gone", status: "canceled" }]];
+		const r = { stripeCustomerId: "cus_gone", status: "canceled" };
+		mocks.rows = [[r], [r]];
 		mocks.customerRetrieve.mockRejectedValue({ code: "resource_missing" });
 		await POST();
 		expect(mocks.store).toHaveBeenCalledWith("user_1", "cus_new");
@@ -119,18 +123,53 @@ describe("screencap checkout route", () => {
 	});
 
 	it("returns a portal url when already subscribed", async () => {
-		mocks.rows = [
-			[
-				{
-					stripeCustomerId: "cus_1",
-					stripeSubscriptionId: "sub_1",
-					status: "active",
-				},
-			],
-		];
+		const r = {
+			stripeCustomerId: "cus_1",
+			stripeSubscriptionId: "sub_1",
+			status: "active",
+		};
+		mocks.rows = [[r], [r]];
 		mocks.plan = { plan: "pro", reason: "subscribed" };
 		const res = await POST();
 		expect(await res.json()).toEqual({ url: "https://portal.test/x" });
 		expect(mocks.checkoutCreate).not.toHaveBeenCalled();
+	});
+
+	it("syncs first and sends a user whose subscription just appeared in Stripe to the portal", async () => {
+		const before = { stripeCustomerId: "cus_1", status: "canceled" };
+		const after = {
+			stripeCustomerId: "cus_1",
+			stripeSubscriptionId: "sub_1",
+			status: "active",
+		};
+		mocks.rows = [[before], [after]];
+		mocks.sync.mockImplementation(async () => {
+			mocks.plan = { plan: "pro", reason: "subscribed" };
+		});
+		const res = await POST();
+		expect(mocks.sync).toHaveBeenCalledWith("user_1");
+		expect(await res.json()).toEqual({ url: "https://portal.test/x" });
+		expect(mocks.checkoutCreate).not.toHaveBeenCalled();
+		expect(mocks.customerCreate).not.toHaveBeenCalled();
+	});
+
+	it("does not sync for a user without a stored customer", async () => {
+		await POST();
+		expect(mocks.sync).not.toHaveBeenCalled();
+	});
+
+	it("409 for a forced-free account and never reaches checkout", async () => {
+		mocks.plan = { plan: "free", reason: "forced_free" };
+		const res = await POST();
+		expect(res.status).toBe(409);
+		expect(mocks.checkoutCreate).not.toHaveBeenCalled();
+		expect(mocks.customerCreate).not.toHaveBeenCalled();
+	});
+
+	it("creates the customer with an idempotency key derived from the user", async () => {
+		await POST();
+		expect(mocks.customerCreate.mock.calls[0]?.[1]).toEqual({
+			idempotencyKey: expect.stringContaining("user_1"),
+		});
 	});
 });

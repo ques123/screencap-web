@@ -4,6 +4,13 @@ import { ImageUploads } from "@cap/web-backend";
 import { Effect } from "effect";
 import { getScreencapPlan } from "@/lib/screencap-plan";
 
+const FAIL_OPEN_PLAN = {
+	plan: "pro" as const,
+	reason: "not_launched" as const,
+	retentionDays: 14,
+	subscription: null,
+};
+
 export const resolveCurrentUser = Effect.gen(function* () {
 	const imageUploads = yield* ImageUploads;
 
@@ -11,7 +18,13 @@ export const resolveCurrentUser = Effect.gen(function* () {
 		Effect.flatMap(
 			Effect.fn(function* (u) {
 				if (!u) return null;
-				const plan = yield* Effect.promise(() => getScreencapPlan(u.id));
+				const plan = yield* Effect.promise(() =>
+					getScreencapPlan(u.id).catch((error) => {
+						// Fail open: nobody is shown as free and no plan UI appears.
+						console.error("[screencap-plan] plan lookup failed", error);
+						return FAIL_OPEN_PLAN;
+					}),
+				);
 				return {
 					id: u.id,
 					name: u.name,

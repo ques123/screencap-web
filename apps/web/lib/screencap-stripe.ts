@@ -4,7 +4,10 @@ import { screencapSubscriptions, type users } from "@cap/database/schema";
 import { serverEnv } from "@cap/env";
 import { eq } from "drizzle-orm";
 import Stripe from "stripe";
-import { restoreArchivedVideosForUser } from "@/lib/screencap-archive";
+import {
+	clearExpiryWarningsForUser,
+	restoreArchivedVideosForUser,
+} from "@/lib/screencap-archive";
 import { getScreencapPlan } from "@/lib/screencap-plan";
 
 type UserId = typeof users.$inferSelect.id;
@@ -30,6 +33,8 @@ export function screencapStripe(): Stripe {
 export function screencapPriceId(): string | null {
 	return serverEnv().SCREENCAP_STRIPE_PRICE_ID ?? null;
 }
+
+const LIVE_STATUSES = ["active", "trialing", "past_due"];
 
 const STATUS_RANK: Record<string, number> = {
 	active: 0,
@@ -83,20 +88,47 @@ export async function syncScreencapSubscription(
 	if (!row?.stripeCustomerId) return { status: null };
 
 	const client = opts?.stripe ?? screencapStripe();
-	const list = await client.subscriptions.list({
-		customer: row.stripeCustomerId,
-		status: "all",
-		limit: 100,
-	});
+	let list: Stripe.ApiList<Stripe.Subscription>;
+	let customerGone = false;
+	try {
+		list = await client.subscriptions.list({
+			customer: row.stripeCustomerId,
+			status: "all",
+			limit: 100,
+		});
+	} catch (error) {
+		// The stored customer no longer exists in Stripe (deleted, or made with other keys): treat it as
+		// "no subscription" and forget the customer so a later checkout creates a new one.
+		if ((error as { code?: string } | null)?.code !== "resource_missing")
+			throw error;
+		customerGone = true;
+		list = { data: [] } as unknown as Stripe.ApiList<Stripe.Subscription>;
+	}
 	const sub = pickScreencapSubscription(list.data, priceId);
+	const liveOnPrice = list.data
+		.filter(
+			(s) =>
+				LIVE_STATUSES.includes(s.status) &&
+				s.items.data.some((i) => i.price.id === priceId),
+		)
+		.sort((a, b) => a.created - b.created);
+	if (liveOnPrice.length > 1)
+		console.error(
+			`[screencap-stripe] user ${userId} has ${liveOnPrice.length} live subscriptions on our price; extra ids to refund by hand: ${liveOnPrice
+				.slice(1)
+				.map((s) => s.id)
+				.join(", ")}`,
+		);
+	const mirrored = liveOnPrice[0] ?? sub;
 
-	if (!sub) {
+	if (!mirrored) {
 		await db()
 			.update(screencapSubscriptions)
 			.set({
 				status: "canceled",
 				stripeSubscriptionId: null,
 				cancelAtPeriodEnd: false,
+				...(customerGone ? { stripeCustomerId: null } : {}),
 			})
 			.where(eq(screencapSubscriptions.userId, userId as UserId));
 		return { status: "canceled" };
@@ -105,22 +137,25 @@ export async function syncScreencapSubscription(
 	// Stripe API 2023-10-16 (stripe-node 14): the period end is on the subscription itself
 	// (current_period_end, unix seconds). Newer API versions move it to the item, so fall back.
 	const itemEnd = (
-		sub.items.data[0] as unknown as { current_period_end?: number } | undefined
+		mirrored.items.data[0] as unknown as
+			| { current_period_end?: number }
+			| undefined
 	)?.current_period_end;
-	const periodEnd = sub.current_period_end ?? itemEnd ?? null;
+	const periodEnd = mirrored.current_period_end ?? itemEnd ?? null;
 	await db()
 		.update(screencapSubscriptions)
 		.set({
-			stripeSubscriptionId: sub.id,
-			status: sub.status,
+			stripeSubscriptionId: mirrored.id,
+			status: mirrored.status,
 			priceId,
 			currentPeriodEnd: periodEnd ? new Date(periodEnd * 1000) : null,
-			cancelAtPeriodEnd: sub.cancel_at_period_end,
+			cancelAtPeriodEnd: mirrored.cancel_at_period_end,
 		})
 		.where(eq(screencapSubscriptions.userId, userId as UserId));
 
 	const plan = await getScreencapPlan(userId);
+	if (plan.plan === "pro") await clearExpiryWarningsForUser(userId);
 	if (plan.plan === "pro" && plan.reason === "subscribed")
 		await restoreArchivedVideosForUser(userId);
-	return { status: sub.status };
+	return { status: mirrored.status };
 }

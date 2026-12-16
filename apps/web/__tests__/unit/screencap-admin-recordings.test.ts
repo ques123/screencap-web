@@ -53,3 +53,35 @@ describe("snapshotToRow", () => {
 		expect(row.total).toBe(10);
 	});
 });
+
+describe("snapshotToRow for edits and grants", () => {
+	it("revives dates, keeps the json edit spec and null revokedAt", () => {
+		const edit = snapshotToRow(
+			{
+				videoId: "abc",
+				sourceKey: "k",
+				editSpec: { cuts: [[1, 2]] },
+				createdAt: "2026-03-04T05:06:07.000Z",
+				updatedAt: "2026-03-05T05:06:07.000Z",
+			},
+			"video_edits",
+		);
+		expect(edit.editSpec).toEqual({ cuts: [[1, 2]] });
+		expect(edit.createdAt).toBeInstanceOf(Date);
+		const grant = snapshotToRow(
+			{
+				id: "g",
+				videoId: "abc",
+				email: "a@b.co",
+				createdAt: "2026-03-04T05:06:07.000Z",
+				revokedAt: "2026-03-06T05:06:07.000Z",
+			},
+			"video_viewer_grants",
+		);
+		expect(grant.revokedAt).toBeInstanceOf(Date);
+		expect(
+			snapshotToRow({ id: "g", revokedAt: null }, "video_viewer_grants")
+				.revokedAt,
+		).toBeNull();
+	});
+});

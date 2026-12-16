@@ -127,4 +127,29 @@ describe("screencap stripe webhook", () => {
 		const res = await POST(req());
 		expect(res.status).toBe(500);
 	});
+
+	it("does not overwrite the stored customer from a stale event", async () => {
+		mocks.constructEvent.mockReturnValue(
+			subEvent("customer.subscription.deleted", "price_ours", {
+				userId: "user_1",
+			}),
+		);
+		// user row, then the stored customer (a different one from the event's cus_1)
+		mocks.rows = [[{ id: "user_1" }], [{ customerId: "cus_current" }]];
+		const res = await POST(req());
+		expect(res.status).toBe(200);
+		expect(mocks.store).not.toHaveBeenCalled();
+		expect(mocks.sync).toHaveBeenCalledWith("user_1", expect.anything());
+	});
+
+	it("stores the event's customer when the subscription is live", async () => {
+		const ev = subEvent("customer.subscription.updated", "price_ours", {
+			userId: "user_1",
+		});
+		(ev.data.object as { status?: string }).status = "active";
+		mocks.constructEvent.mockReturnValue(ev);
+		mocks.rows = [[{ id: "user_1" }], [{ customerId: "cus_current" }]];
+		await POST(req());
+		expect(mocks.store).toHaveBeenCalledWith("user_1", "cus_1");
+	});
 });

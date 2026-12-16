@@ -1,9 +1,17 @@
 import "server-only";
 import { db } from "@cap/database";
-import { screencapExpiryWarnings, users, videos } from "@cap/database/schema";
+import {
+	screencapArchivedVideos,
+	screencapExpiryWarnings,
+	users,
+	videos,
+} from "@cap/database/schema";
 import { getSettings } from "@cap/database/screencap-settings";
-import { and, eq, inArray, lt, sql } from "drizzle-orm";
-import { archiveVideo } from "@/lib/screencap-archive";
+import { and, eq, inArray, isNull, lt, lte, sql } from "drizzle-orm";
+import {
+	archiveVideo,
+	restoreArchivedVideosForUser,
+} from "@/lib/screencap-archive";
 import { sendExpiryWarningEmail } from "@/lib/screencap-expiry-emails";
 import { getScreencapPlansForUsers } from "@/lib/screencap-plan";
 
@@ -25,6 +33,7 @@ const IN_CHUNK = 500;
 export type ExpiryResult = {
 	launched: boolean;
 	dryRun: boolean;
+	restored: number;
 	archived: number;
 	archiveSkipped: number;
 	warnedVideos: number;
@@ -60,10 +69,23 @@ export type ExpiryDeps = {
 	listOwnersWithVideosBefore: (before: Date) => Promise<string[]>;
 	/** Count (dry run) or delete warning rows for these users. */
 	clearWarnings: (userIds: string[], dryRun: boolean) => Promise<number>;
-	/** Videos of these owners created before `before`, oldest first, with their warning time. */
-	listVideos: (
+	/** Owners that have at least one archived (hidden) video. */
+	listArchivedOwners: () => Promise<string[]>;
+	/** Restores every archived video of one owner. */
+	restoreForUser: (
+		userId: string,
+	) => Promise<{ restored: number; failed: number }>;
+	/** Videos created before `createdBefore` with a warning row at least as old as `warnedBefore`, oldest first. */
+	listArchivable: (
 		ownerIds: string[],
-		before: Date,
+		createdBefore: Date,
+		warnedBefore: Date,
+		limit: number,
+	) => Promise<ExpiryVideoRow[]>;
+	/** Videos created before `createdBefore` that have no warning row, oldest first. */
+	listWarnable: (
+		ownerIds: string[],
+		createdBefore: Date,
 		limit: number,
 	) => Promise<ExpiryVideoRow[]>;
 	getOwnerEmails: (ownerIds: string[]) => Promise<Map<string, string | null>>;
@@ -117,7 +139,15 @@ export const defaultExpiryDeps: ExpiryDeps = {
 		}
 		return n;
 	},
-	listVideos: async (ownerIds, before, limit) => {
+	listArchivedOwners: async () => {
+		const rows = await db()
+			.selectDistinct({ ownerId: screencapArchivedVideos.ownerId })
+			.from(screencapArchivedVideos)
+			.where(eq(screencapArchivedVideos.state, "archived"));
+		return rows.map((r) => String(r.ownerId));
+	},
+	restoreForUser: (userId) => restoreArchivedVideosForUser(userId),
+	listArchivable: async (ownerIds, createdBefore, warnedBefore, limit) => {
 		const out: ExpiryVideoRow[] = [];
 		for (const ids of chunk(ownerIds)) {
 			if (out.length >= limit) break;
@@ -130,14 +160,15 @@ export const defaultExpiryDeps: ExpiryDeps = {
 					warnedAt: screencapExpiryWarnings.warnedAt,
 				})
 				.from(videos)
-				.leftJoin(
+				.innerJoin(
 					screencapExpiryWarnings,
 					eq(screencapExpiryWarnings.videoId, videos.id),
 				)
 				.where(
 					and(
 						inArray(videos.ownerId, ids as UserId[]),
-						lt(videos.createdAt, before),
+						lt(videos.createdAt, createdBefore),
+						lte(screencapExpiryWarnings.warnedAt, warnedBefore),
 					),
 				)
 				.orderBy(videos.createdAt)
@@ -148,7 +179,43 @@ export const defaultExpiryDeps: ExpiryDeps = {
 					ownerId: String(r.ownerId),
 					name: r.name,
 					createdAt: r.createdAt,
-					warnedAt: r.warnedAt ?? null,
+					warnedAt: r.warnedAt,
+				});
+		}
+		return out;
+	},
+	listWarnable: async (ownerIds, createdBefore, limit) => {
+		const out: ExpiryVideoRow[] = [];
+		for (const ids of chunk(ownerIds)) {
+			if (out.length >= limit) break;
+			const rows = await db()
+				.select({
+					videoId: videos.id,
+					ownerId: videos.ownerId,
+					name: videos.name,
+					createdAt: videos.createdAt,
+				})
+				.from(videos)
+				.leftJoin(
+					screencapExpiryWarnings,
+					eq(screencapExpiryWarnings.videoId, videos.id),
+				)
+				.where(
+					and(
+						inArray(videos.ownerId, ids as UserId[]),
+						lt(videos.createdAt, createdBefore),
+						isNull(screencapExpiryWarnings.videoId),
+					),
+				)
+				.orderBy(videos.createdAt)
+				.limit(limit - out.length);
+			for (const r of rows)
+				out.push({
+					videoId: String(r.videoId),
+					ownerId: String(r.ownerId),
+					name: r.name,
+					createdAt: r.createdAt,
+					warnedAt: null,
 				});
 		}
 		return out;
@@ -196,6 +263,7 @@ export async function runExpiry(
 	const result: ExpiryResult = {
 		launched: false,
 		dryRun,
+		restored: 0,
 		archived: 0,
 		archiveSkipped: 0,
 		warnedVideos: 0,
@@ -206,14 +274,48 @@ export async function runExpiry(
 	};
 
 	const settings = await deps.getSettings();
+
+	// Heal first, even when the plan system is off: an owner who is Pro for any reason (including
+	// "not launched") must not have hidden videos. Covers a missed webhook, an admin switching the
+	// system off, or any other path that left a Pro account with archived videos.
+	try {
+		const archivedOwners = await deps.listArchivedOwners();
+		for (const ids of chunk(archivedOwners)) {
+			const part = await deps.getPlans(ids);
+			for (const id of ids) {
+				if (part.get(id)?.plan !== "pro") continue;
+				if (dryRun) {
+					result.restored += 1;
+					continue;
+				}
+				try {
+					const r = await deps.restoreForUser(id);
+					result.restored += r.restored;
+					if (r.failed > 0)
+						result.errors.push(`restore ${id}: ${r.failed} failed`);
+				} catch (e) {
+					result.errors.push(`restore ${id}: ${errText(e)}`);
+				}
+			}
+		}
+	} catch (e) {
+		result.errors.push(`restore step: ${errText(e)}`);
+	}
+
 	if (!settings.proLaunchAt) return result;
 	result.launched = true;
 	const retentionDays = settings.freeRetentionDays;
 	const expireBefore = new Date(now.getTime() - retentionDays * DAY_MS);
 	const warnBefore = new Date(now.getTime() - (retentionDays - 1) * DAY_MS);
 
-	// b. Owners with anything old enough to be warned about, split into free and Pro.
-	const owners = await deps.listOwnersWithVideosBefore(warnBefore);
+	// Owners with anything old enough to be warned about, split into free and Pro.
+	const allOwners = await deps.listOwnersWithVideosBefore(warnBefore);
+	if (allOwners.length === 0) return result;
+	// An owner with no users row counts as free elsewhere but could never be restored: skip entirely.
+	const known = new Set<string>();
+	for (const ids of chunk(allOwners))
+		for (const k of (await deps.getOwnerEmails(ids)).keys()) known.add(k);
+	const owners = allOwners.filter((id) => known.has(id));
 	if (owners.length === 0) return result;
 	const plans = new Map<
 		string,
@@ -234,12 +336,22 @@ export async function runExpiry(
 	}
 	if (freeOwners.length === 0) return result;
 
-	const rows = (await deps.listVideos(freeOwners, warnBefore, maxVideos))
+	// Two separately capped queries, so videos that can never be archived cannot starve the warnings
+	// (or the other way round).
+	const archivable = (
+		await deps.listArchivable(
+			freeOwners,
+			expireBefore,
+			new Date(now.getTime() - MIN_WARNING_AGE_MS),
+			maxVideos,
+		)
+	).slice(0, maxVideos);
+	const warnable = (await deps.listWarnable(freeOwners, warnBefore, maxVideos))
 		.filter((r) => r.createdAt.getTime() < warnBefore.getTime())
 		.slice(0, maxVideos);
 
-	// c. ARCHIVE: past retention and warned at least 20 hours ago.
-	for (const row of rows) {
+	// ARCHIVE: past retention and warned at least 20 hours ago.
+	for (const row of archivable) {
 		if (row.createdAt.getTime() >= expireBefore.getTime()) continue;
 		if (!row.warnedAt) continue;
 		if (now.getTime() - row.warnedAt.getTime() < MIN_WARNING_AGE_MS) continue;
@@ -259,7 +371,7 @@ export async function runExpiry(
 
 	// d. WARN: old enough to expire within 24 hours and never warned about.
 	const toWarn = new Map<string, ExpiryVideoRow[]>();
-	for (const row of rows) {
+	for (const row of warnable) {
 		if (row.warnedAt) continue;
 		const list = toWarn.get(row.ownerId) ?? [];
 		list.push(row);

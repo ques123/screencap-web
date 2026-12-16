@@ -3,12 +3,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("@cap/database", () => ({ db: () => ({}) }));
 vi.mock("@cap/database/schema", () => ({
+	screencapArchivedVideos: {},
 	screencapExpiryWarnings: {},
 	users: {},
 	videos: {},
 }));
 vi.mock("@cap/database/screencap-settings", () => ({ getSettings: vi.fn() }));
-vi.mock("@/lib/screencap-archive", () => ({ archiveVideo: vi.fn() }));
+vi.mock("@/lib/screencap-archive", () => ({
+	archiveVideo: vi.fn(),
+	restoreArchivedVideosForUser: vi.fn(),
+}));
 vi.mock("@/lib/screencap-expiry-emails", () => ({
 	sendExpiryWarningEmail: vi.fn(),
 }));
@@ -34,7 +38,11 @@ function setup(opts: {
 	launched?: boolean;
 	sendOk?: boolean;
 	archiveResults?: Record<string, { ok: boolean; reason?: string } | "throw">;
+	archivedOwners?: string[];
+	orphans?: string[];
+	listCalls?: { archivable: number[]; warnable: number[] };
 }) {
+	const restoredFor: string[] = [];
 	const warnings: Warning[] = [];
 	const archived: string[] = [];
 	const sent: { to: string; ids: string[] }[] = [];
@@ -75,24 +83,50 @@ function setup(opts: {
 			if (!dry) cleared.push(ids);
 			return ids.length;
 		}),
-		listVideos: async (owners, before, limit) =>
-			opts.videos
-				.filter((v) => owners.includes(v.ownerId) && v.createdAt < before)
-				.slice(0, limit),
+		listArchivedOwners: async () => opts.archivedOwners ?? [],
+		restoreForUser: vi.fn(async (id: string) => {
+			restoredFor.push(id);
+			return { restored: 2, failed: 0 };
+		}),
+		listArchivable: async (owners, createdBefore, warnedBefore, limit) => {
+			opts.listCalls?.archivable.push(limit);
+			return opts.videos
+				.filter(
+					(v) =>
+						owners.includes(v.ownerId) &&
+						v.createdAt < createdBefore &&
+						v.warnedAt &&
+						v.warnedAt <= warnedBefore,
+				)
+				.slice(0, limit);
+		},
+		listWarnable: async (owners, createdBefore, limit) => {
+			opts.listCalls?.warnable.push(limit);
+			return opts.videos
+				.filter(
+					(v) =>
+						owners.includes(v.ownerId) &&
+						v.createdAt < createdBefore &&
+						!v.warnedAt,
+				)
+				.slice(0, limit);
+		},
 		getOwnerEmails: async (ids) =>
 			new Map(
-				ids.map((id) => [
-					id,
-					opts.emails && id in opts.emails
-						? (opts.emails[id] as string | null)
-						: `${id}@example.com`,
-				]),
+				ids
+					.filter((id) => !opts.orphans?.includes(id))
+					.map((id) => [
+						id,
+						opts.emails && id in opts.emails
+							? (opts.emails[id] as string | null)
+							: `${id}@example.com`,
+					]),
 			),
 		insertWarnings: vi.fn(async (rows) => {
 			warnings.push(...rows);
 		}),
 	};
-	return { deps, warnings, archived, sent, cleared };
+	return { deps, warnings, archived, sent, cleared, restoredFor };
 }
 
 const vid = (
@@ -262,5 +296,56 @@ describe("runExpiry", () => {
 		});
 		const r = await runExpiry({ now: NOW, maxVideos: 2 }, s.deps);
 		expect(r.warnedVideos).toBe(2);
+	});
+
+	it("restores archived videos of Pro owners first, also when the plan system is off", async () => {
+		const s = setup({
+			launched: false,
+			archivedOwners: ["p1", "f1"],
+			plans: { p1: "pro", f1: "free" },
+			videos: [],
+		});
+		const r = await runExpiry({ now: NOW }, s.deps);
+		expect(r.launched).toBe(false);
+		expect(r.restored).toBe(2);
+		expect(s.restoredFor).toEqual(["p1"]);
+	});
+
+	it("counts but does not restore on a dry run", async () => {
+		const s = setup({
+			archivedOwners: ["p1"],
+			plans: { p1: "pro" },
+			videos: [],
+		});
+		const r = await runExpiry({ now: NOW, dryRun: true }, s.deps);
+		expect(r.restored).toBe(1);
+		expect(s.restoredFor).toEqual([]);
+	});
+
+	it("skips owners that have no users row", async () => {
+		const s = setup({
+			orphans: ["ghost"],
+			videos: [vid("a", "ghost", 30, 48), vid("b", "ghost", 13.5)],
+		});
+		const r = await runExpiry({ now: NOW }, s.deps);
+		expect(r).toMatchObject({ archived: 0, warnedVideos: 0 });
+		expect(s.archived).toEqual([]);
+		expect(s.sent).toEqual([]);
+	});
+
+	it("gives archiving and warning separate caps", async () => {
+		const listCalls = { archivable: [] as number[], warnable: [] as number[] };
+		const s = setup({
+			listCalls,
+			videos: [
+				vid("old1", "u1", 30, 48),
+				vid("old2", "u1", 29, 48),
+				vid("new1", "u2", 13.5),
+			],
+		});
+		const r = await runExpiry({ now: NOW, maxVideos: 2 }, s.deps);
+		expect(listCalls).toEqual({ archivable: [2], warnable: [2] });
+		expect(r.archived).toBe(2);
+		expect(r.warnedVideos).toBe(1);
 	});
 });

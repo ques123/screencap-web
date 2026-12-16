@@ -187,9 +187,10 @@ recordings and about 25 other gates) for everyone.
 - **Plan decision.** `apps/web/lib/screencap-plan.ts` (`getScreencapPlan`). Order: not launched, admin override
   (`screencap_user_admin.proOverride`), paying (`screencap_subscriptions.status` active, trialing or past_due), early
   member, free.
-- **Expiry = archive.** `apps/web/lib/screencap-archive.ts` copies the `videos` row and its `video_uploads` rows into
+- **Expiry = archive.** `apps/web/lib/screencap-archive.ts` copies the `videos` row and its `video_uploads`, `video_edits` and
+  `video_viewer_grants` rows (the last two cascade-delete with the video, so they must travel in the snapshot) into
   `screencap_archived_videos` and deletes them, the same pattern as moderation removal, so every serving path stops
-  finding the video. Stored files are never touched. Becoming Pro restores every archived video of that account.
+  finding the video. Comments, views and shares have no foreign key and stay in place. Stored files are never touched. Becoming Pro restores every archived video of that account.
 - **Daily job.** `POST /api/admin/expire` (`apps/web/lib/screencap-expiry.ts`), called once a day by a systemd timer
   with the cron secret. Each run archives videos that are past the limit and were warned at least 20 hours earlier,
   then emails each free owner one list of the videos that expire within the next 24 hours.

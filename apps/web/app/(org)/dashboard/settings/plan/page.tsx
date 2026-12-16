@@ -54,11 +54,22 @@ export default async function PlanPage({
 			console.error("[screencap-plan] sync failed", error),
 		);
 	}
-	const plan = await getScreencapPlan(user.id);
+	// Fail open: if the plan lookup breaks, behave as if the plan system were off.
+	const plan = await getScreencapPlan(user.id).catch((error) => {
+		console.error("[screencap-plan] plan lookup failed", error);
+		return {
+			plan: "pro" as const,
+			reason: "not_launched" as const,
+			retentionDays: 14,
+			subscription: null,
+		};
+	});
 	if (plan.reason === "not_launched") redirect("/dashboard/settings/account");
 	const isFree = plan.reason === "free" || plan.reason === "forced_free";
 	const expiringSoon = isFree
-		? await countExpiringSoon(String(user.id), plan.retentionDays)
+		? await countExpiringSoon(String(user.id), plan.retentionDays).catch(
+				() => 0,
+			)
 		: 0;
 	return (
 		<PlanSettings

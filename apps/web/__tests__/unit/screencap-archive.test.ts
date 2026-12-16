@@ -14,7 +14,7 @@ const state = vi.hoisted(() => ({
 const tableName = (t: unknown) => (t as { __name: string }).__name;
 
 function makeBuilder() {
-	const tx = {
+	const tx: Record<string, unknown> = {
 		insert: (t: unknown) => ({
 			values: (v: Record<string, unknown>) => {
 				if (state.failInsert && tableName(t) === "videos")
@@ -39,23 +39,33 @@ function makeBuilder() {
 			}),
 		}),
 	};
+	const select = () => ({
+		from: () => {
+			const rows = state.selects.shift() ?? [];
+			const withFor = () =>
+				Object.assign(Promise.resolve(rows), {
+					for: async (mode: string) => {
+						state.log.push(`lock:${mode}`);
+						return rows;
+					},
+				});
+			const make = (): unknown =>
+				Object.assign(Promise.resolve(rows), {
+					where: make,
+					limit: withFor,
+					groupBy: async () => rows,
+				});
+			return make();
+		},
+	});
+	Object.assign(tx, { select });
 	return {
-		select: () => ({
-			from: () => {
-				const rows = state.selects.shift() ?? [];
-				const make = () =>
-					Object.assign(Promise.resolve(rows), {
-						where: make,
-						limit: async () => rows,
-						groupBy: async () => rows,
-					});
-				return make();
-			},
-		}),
-		transaction: async (fn: (t: typeof tx) => Promise<void>) => {
+		select,
+		transaction: async <T>(fn: (t: never) => Promise<T>): Promise<T> => {
 			state.log.push("tx:begin");
-			await fn(tx);
+			const out = await fn(tx as never);
 			state.log.push("tx:commit");
+			return out;
 		},
 		...tx,
 	};
@@ -78,6 +88,8 @@ vi.mock("@cap/database/schema", () => {
 		screencapExpiryWarnings: t("warnings", ["videoId"]),
 		users: t("users", ["id"]),
 		videos: t("videos", ["id"]),
+		videoEdits: t("edits", ["videoId"]),
+		videoViewerGrants: t("grants", ["videoId"]),
 		videoUploads: t("uploads", ["videoId", "phase"]),
 		videoProcessingJobs: t("jobs", ["videoId", "state", "updatedAt"]),
 	};
@@ -104,6 +116,7 @@ vi.mock("@/lib/screencap-admin/users", () => ({
 import {
 	archiveVideo,
 	claimExpiredViewNotice,
+	clearExpiryWarningsForUser,
 	restoreArchivedVideo,
 	restoreArchivedVideosForUser,
 } from "@/lib/screencap-archive";
@@ -126,16 +139,33 @@ beforeEach(() => {
 });
 
 describe("archiveVideo", () => {
-	it("snapshots then deletes uploads and the video in one transaction", async () => {
+	const edit = {
+		videoId: "v1",
+		sourceKey: "k",
+		editSpec: { cuts: [[1, 2]] },
+		createdAt: new Date("2026-12-02T00:00:00Z"),
+	};
+	const grant = {
+		id: "g1",
+		videoId: "v1",
+		email: "a@b.co",
+		createdAt: new Date("2026-12-03T00:00:00Z"),
+		revokedAt: null,
+	};
+
+	it("locks, reads everything and snapshots then deletes in one transaction", async () => {
 		state.selects = [
 			[video],
 			[{ videoId: "v1", phase: "complete", updatedAt: new Date() }],
 			[],
+			[edit],
+			[grant],
 		];
 		const r = await archiveVideo("v1");
 		expect(r).toEqual({ ok: true });
 		expect(state.log).toEqual([
 			"tx:begin",
+			"lock:update",
 			"insert:archived",
 			"delete:uploads",
 			"delete:videos",
@@ -144,16 +174,24 @@ describe("archiveVideo", () => {
 		const snap = state.inserted[0]?.values;
 		expect(snap?.state).toBe("archived");
 		expect(snap?.recordedAt).toEqual(video.createdAt);
-		expect((snap?.snapshot as { video: { id: string } }).video.id).toBe("v1");
+		const body = snap?.snapshot as {
+			video: { id: string };
+			edits: unknown[];
+			grants: unknown[];
+		};
+		expect(body.video.id).toBe("v1");
+		// Edits and viewer invitations cascade-delete with the video, so they must be in the snapshot.
+		expect(body.edits).toEqual([JSON.parse(JSON.stringify(edit))]);
+		expect(body.grants).toEqual([JSON.parse(JSON.stringify(grant))]);
 	});
 
-	it("reports not_found without touching anything", async () => {
+	it("reports not_found without writing anything", async () => {
 		state.selects = [[]];
 		expect(await archiveVideo("nope")).toEqual({
 			ok: false,
 			reason: "not_found",
 		});
-		expect(state.log).toEqual([]);
+		expect(state.inserted).toEqual([]);
 	});
 
 	it("skips a video that is still uploading", async () => {
@@ -162,12 +200,18 @@ describe("archiveVideo", () => {
 			ok: false,
 			reason: "upload_in_progress",
 		});
-		expect(state.log).toEqual([]);
+		expect(state.inserted).toEqual([]);
 	});
 
 	it("does not let an abandoned upload block archiving", async () => {
 		const old = new Date(Date.now() - 3 * 24 * 3600 * 1000);
-		state.selects = [[video], [{ phase: "uploading", updatedAt: old }], []];
+		state.selects = [
+			[video],
+			[{ phase: "uploading", updatedAt: old }],
+			[],
+			[],
+			[],
+		];
 		expect((await archiveVideo("v1")).ok).toBe(true);
 	});
 
@@ -184,9 +228,19 @@ describe("archiveVideo", () => {
 	});
 
 	it("fails cleanly when the video vanished mid-way", async () => {
-		state.selects = [[video], [], []];
+		state.selects = [[video], [], [], [], []];
 		state.deleteAffected = 0;
 		expect(await archiveVideo("v1")).toEqual({ ok: false, reason: "error" });
+	});
+
+	it("stores the video password exactly as the database holds it (a hash, never plain text)", async () => {
+		const hashed = "salt:hash-from-hashPassword";
+		state.selects = [[{ ...video, password: hashed }], [], [], [], []];
+		await archiveVideo("v1");
+		const body = state.inserted[0]?.values.snapshot as {
+			video: { password: string };
+		};
+		expect(body.video.password).toBe(hashed);
 	});
 });
 
@@ -197,23 +251,48 @@ describe("restoreArchivedVideo", () => {
 		state: "archived",
 		snapshot: {
 			video: { id: "v1", createdAt: "2026-12-01T00:00:00.000Z" },
-			uploads: [{ videoId: "v1" }],
-		},
+			uploads: [{ videoId: "v1", createdAt: "2026-12-01T00:00:00.000Z" }],
+			edits: [{ videoId: "v1", createdAt: "2026-12-02T00:00:00.000Z" }],
+			grants: [
+				{ id: "g1", videoId: "v1", createdAt: "2026-12-03T00:00:00.000Z" },
+			],
+		} as Record<string, unknown>,
 	};
+	// peek, then inside the transaction: the locked archive row, owner, existing video
+	const queue = (r: unknown = row) => [
+		[{ ownerId: "u1" }],
+		[r],
+		[{ id: "u1" }],
+		[],
+	];
 
-	it("re-inserts rows and marks the archive restored in one transaction", async () => {
-		state.selects = [[row], [{ id: "u1" }], []];
+	it("re-inserts video, uploads, edits and grants and marks the archive restored", async () => {
+		state.selects = queue();
 		expect(await restoreArchivedVideo("v1")).toEqual({ ok: true });
 		expect(state.log).toEqual([
 			"tx:begin",
+			"lock:update",
 			"insert:videos",
 			"insert:uploads",
+			"insert:edits",
+			"insert:grants",
 			"update:archived:state,restoredAt",
 			"delete:warnings",
 			"tx:commit",
 		]);
 		const v = state.inserted[0]?.values as { createdAt: Date };
 		expect(v.createdAt.toISOString()).toBe("2026-12-01T00:00:00.000Z");
+	});
+
+	it("restores a snapshot written before edits and grants existed as none", async () => {
+		const old = {
+			...row,
+			snapshot: { video: row.snapshot.video, uploads: [] },
+		};
+		state.selects = queue(old);
+		expect(await restoreArchivedVideo("v1")).toEqual({ ok: true });
+		expect(state.log).not.toContain("insert:edits");
+		expect(state.log).not.toContain("insert:grants");
 	});
 
 	it("refuses when nothing is archived", async () => {
@@ -224,8 +303,17 @@ describe("restoreArchivedVideo", () => {
 		});
 	});
 
+	it("refuses when a concurrent restore already flipped the state", async () => {
+		state.selects = queue({ ...row, state: "restored" });
+		expect(await restoreArchivedVideo("v1")).toEqual({
+			ok: false,
+			reason: "not_archived",
+		});
+		expect(state.inserted).toEqual([]);
+	});
+
 	it("refuses when the owner is gone", async () => {
-		state.selects = [[row], []];
+		state.selects = [[{ ownerId: "u1" }], [row], []];
 		expect(await restoreArchivedVideo("v1")).toEqual({
 			ok: false,
 			reason: "owner_missing",
@@ -233,21 +321,33 @@ describe("restoreArchivedVideo", () => {
 	});
 
 	it("refuses when a video with that id exists", async () => {
-		state.selects = [[row], [{ id: "u1" }], [{ id: "v1" }]];
+		state.selects = [
+			[{ ownerId: "u1" }],
+			[row],
+			[{ id: "u1" }],
+			[{ id: "v1" }],
+		];
 		expect(await restoreArchivedVideo("v1")).toEqual({
 			ok: false,
 			reason: "video_exists",
 		});
-		expect(state.log).toEqual([]);
+		expect(state.inserted).toEqual([]);
 	});
 
 	it("does not throw when the insert fails", async () => {
-		state.selects = [[row], [{ id: "u1" }], []];
+		state.selects = queue();
 		state.failInsert = true;
 		expect(await restoreArchivedVideo("v1")).toEqual({
 			ok: false,
 			reason: "error",
 		});
+	});
+});
+
+describe("clearExpiryWarningsForUser", () => {
+	it("deletes the user's warning rows", async () => {
+		await clearExpiryWarningsForUser("u1");
+		expect(state.log).toEqual(["delete:warnings"]);
 	});
 });
 
@@ -264,9 +364,11 @@ describe("restoreArchivedVideosForUser", () => {
 		});
 		state.selects = [
 			[{ videoId: "a" }, { videoId: "b" }],
+			[{ ownerId: "u1" }],
 			[row("a")],
 			[{ id: "u1" }],
 			[],
+			[{ ownerId: "u1" }],
 			[row("b")],
 			[{ id: "u1" }],
 			[{ id: "b" }],

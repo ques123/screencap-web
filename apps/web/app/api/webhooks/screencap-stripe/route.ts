@@ -23,6 +23,8 @@ const handled = new Set([
 	"invoice.paid",
 ]);
 
+const LIVE_STATUSES = ["active", "trialing", "past_due"];
+
 type UserId = typeof users.$inferSelect.id;
 
 function idOf(v: string | { id: string } | null | undefined): string | null {
@@ -114,7 +116,29 @@ export async function POST(request: Request) {
 			return NextResponse.json({ received: true });
 		}
 
-		await storeScreencapCustomerId(userId, customerId);
+		// A late event from an older customer of the same user must never replace the stored one (the
+		// sync would then find no subscription there and mark a paying user canceled). Store the event's
+		// customer only when none is stored yet, on a completed checkout, or for a live subscription on
+		// our price. Otherwise just sync the stored customer.
+		const [stored] = await db()
+			.select({ customerId: screencapSubscriptions.stripeCustomerId })
+			.from(screencapSubscriptions)
+			.where(eq(screencapSubscriptions.userId, userId as UserId))
+			.limit(1);
+		const storedId = stored?.customerId ?? null;
+		const live =
+			!!subscription &&
+			LIVE_STATUSES.includes(subscription.status) &&
+			subscriptionHasOurPrice(subscription, priceId);
+		if (
+			!storedId ||
+			storedId === customerId ||
+			event.type === "checkout.session.completed" ||
+			live
+		) {
+			if (storedId !== customerId)
+				await storeScreencapCustomerId(userId, customerId);
+		}
 		await syncScreencapSubscription(userId, { stripe });
 		return NextResponse.json({ received: true });
 	} catch (error) {

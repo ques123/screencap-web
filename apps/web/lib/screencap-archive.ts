@@ -4,9 +4,11 @@ import {
 	screencapArchivedVideos,
 	screencapExpiryWarnings,
 	users,
+	videoEdits,
 	videoProcessingJobs,
 	videos,
 	videoUploads,
+	videoViewerGrants,
 } from "@cap/database/schema";
 import { and, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { snapshotToRow } from "@/lib/screencap-admin/recordings";
@@ -15,8 +17,10 @@ import { snapshotToRow } from "@/lib/screencap-admin/recordings";
  * Free-plan expiry. Archiving copies the moderation removal pattern: snapshot the videos row and its
  * video_uploads rows into screencap_archived_videos, then delete them, so every serving path 404s.
  * No stored file is ever touched (no S3/R2 calls), and screencap_removed_videos (which has a purge
- * job that deletes files) is deliberately not used. Comments, views, shares, spaces and edits stay
- * in place and reattach when the video row comes back.
+ * job that deletes files) is deliberately not used. video_edits and video_viewer_grants have a
+ * cascading foreign key to videos, so the database deletes them with the video: they are copied into
+ * the snapshot too and re-inserted on restore. Comments, views, shares and spaces have no foreign key
+ * and stay in place; they reattach when the video row comes back.
  */
 
 const HOUR_MS = 3600 * 1000;
@@ -42,61 +46,74 @@ function asDate(value: Date | string | null | undefined): Date | null {
 
 export async function archiveVideo(videoId: string): Promise<Result> {
 	try {
-		const [video] = await db()
-			.select()
-			.from(videos)
-			.where(eq(videos.id, videoId as VideoId))
-			.limit(1);
-		if (!video) return { ok: false, reason: "not_found" };
-		const uploads = await db()
-			.select()
-			.from(videoUploads)
-			.where(eq(videoUploads.videoId, video.id));
+		// Everything is read inside the transaction with the videos row locked, so a change made
+		// between the read and the delete cannot be lost.
+		return await db().transaction(async (tx): Promise<Result> => {
+			const [video] = await tx
+				.select()
+				.from(videos)
+				.where(eq(videos.id, videoId as VideoId))
+				.limit(1)
+				.for("update");
+			if (!video) return { ok: false, reason: "not_found" };
+			const uploads = await tx
+				.select()
+				.from(videoUploads)
+				.where(eq(videoUploads.videoId, video.id));
 
-		// Moderation removal does not look at uploads. Archiving is automatic and runs from a job, so
-		// it skips a video that is still being uploaded or processed (the worker would write to rows
-		// that no longer exist) and tries again on the next run. Abandoned work (no change for 24h)
-		// does not block it.
-		const cutoff = Date.now() - STALE_ACTIVITY_MS;
-		const uploading = uploads.some(
-			(u) =>
-				ACTIVE_UPLOAD_PHASES.includes(String(u.phase)) &&
-				(asDate(u.updatedAt)?.getTime() ?? 0) > cutoff,
-		);
-		if (uploading) return { ok: false, reason: "upload_in_progress" };
-		const [job] = await db()
-			.select({
-				state: videoProcessingJobs.state,
-				updatedAt: videoProcessingJobs.updatedAt,
-			})
-			.from(videoProcessingJobs)
-			.where(eq(videoProcessingJobs.videoId, video.id))
-			.limit(1);
-		if (
-			job &&
-			ACTIVE_JOB_STATES.includes(String(job.state)) &&
-			(asDate(job.updatedAt)?.getTime() ?? 0) > cutoff
-		)
-			return { ok: false, reason: "processing" };
+			// Moderation removal does not look at uploads. Archiving is automatic and runs from a job,
+			// so it skips a video that is still being uploaded or processed (the worker would write to
+			// rows that no longer exist) and tries again on the next run. Abandoned work (no change for
+			// 24h) does not block it.
+			const cutoff = Date.now() - STALE_ACTIVITY_MS;
+			const uploading = uploads.some(
+				(u) =>
+					ACTIVE_UPLOAD_PHASES.includes(String(u.phase)) &&
+					(asDate(u.updatedAt)?.getTime() ?? 0) > cutoff,
+			);
+			if (uploading) return { ok: false, reason: "upload_in_progress" };
+			const [job] = await tx
+				.select({
+					state: videoProcessingJobs.state,
+					updatedAt: videoProcessingJobs.updatedAt,
+				})
+				.from(videoProcessingJobs)
+				.where(eq(videoProcessingJobs.videoId, video.id))
+				.limit(1);
+			if (
+				job &&
+				ACTIVE_JOB_STATES.includes(String(job.state)) &&
+				(asDate(job.updatedAt)?.getTime() ?? 0) > cutoff
+			)
+				return { ok: false, reason: "processing" };
 
-		const snapshot = JSON.parse(JSON.stringify({ video, uploads })) as {
-			video: Record<string, unknown>;
-			uploads: Record<string, unknown>[];
-		};
-		const now = new Date();
-		const values = {
-			videoId: video.id,
-			ownerId: video.ownerId,
-			title: video.name.slice(0, 255),
-			recordedAt: video.createdAt,
-			snapshot,
-			state: "archived" as const,
-			archivedAt: now,
-			restoredAt: null,
-			lastAttemptNoticeAt: null,
-			attemptCount: 0,
-		};
-		await db().transaction(async (tx) => {
+			// video_edits and video_viewer_grants cascade from videos, so deleting the videos row would
+			// silently delete them: they travel in the snapshot too.
+			const edits = await tx
+				.select()
+				.from(videoEdits)
+				.where(eq(videoEdits.videoId, video.id));
+			const grants = await tx
+				.select()
+				.from(videoViewerGrants)
+				.where(eq(videoViewerGrants.videoId, video.id));
+
+			const snapshot = JSON.parse(
+				JSON.stringify({ video, uploads, edits, grants }),
+			) as ArchiveSnapshot;
+			const now = new Date();
+			const values = {
+				videoId: video.id,
+				ownerId: video.ownerId,
+				title: video.name.slice(0, 255),
+				recordedAt: video.createdAt,
+				snapshot,
+				state: "archived" as const,
+				archivedAt: now,
+				restoredAt: null,
+				lastAttemptNoticeAt: null,
+				attemptCount: 0,
+			};
 			await tx
 				.insert(screencapArchivedVideos)
 				.values(values)
@@ -105,18 +122,25 @@ export async function archiveVideo(videoId: string): Promise<Result> {
 			const [res] = await tx.delete(videos).where(eq(videos.id, video.id));
 			if ((res as { affectedRows?: number }).affectedRows === 0)
 				throw new Error("already removed");
+			return { ok: true };
 		});
-		return { ok: true };
 	} catch (error) {
 		console.error("[screencap-archive] archiveVideo failed", error);
 		return { ok: false, reason: "error" };
 	}
 }
 
+type ArchiveSnapshot = {
+	video: Record<string, unknown>;
+	uploads: Record<string, unknown>[];
+	edits?: Record<string, unknown>[];
+	grants?: Record<string, unknown>[];
+};
+
 export async function restoreArchivedVideo(videoId: string): Promise<Result> {
 	try {
-		const [row] = await db()
-			.select()
+		const [peek] = await db()
+			.select({ ownerId: screencapArchivedVideos.ownerId })
 			.from(screencapArchivedVideos)
 			.where(
 				and(
@@ -125,36 +149,61 @@ export async function restoreArchivedVideo(videoId: string): Promise<Result> {
 				),
 			)
 			.limit(1);
-		if (!row) return { ok: false, reason: "not_archived" };
-		const [owner] = await db()
-			.select({ id: users.id })
-			.from(users)
-			.where(eq(users.id, row.ownerId as UserId))
-			.limit(1);
-		if (!owner) return { ok: false, reason: "owner_missing" };
-		const [existing] = await db()
-			.select({ id: videos.id })
-			.from(videos)
-			.where(eq(videos.id, row.videoId))
-			.limit(1);
-		if (existing) return { ok: false, reason: "video_exists" };
-
-		// createdAt and updatedAt come back exactly as stored: an INSERT with explicit values does not
-		// trigger ON UPDATE CURRENT_TIMESTAMP. Same as the moderation restore.
-		const videoRow = snapshotToRow(row.snapshot.video, "videos");
+		if (!peek) return { ok: false, reason: "not_archived" };
+		const ownerId = String(peek.ownerId);
 		// Like the moderation restore: never bring a video back public for a blocked owner.
 		const { isUserBlocked } = await import("@/lib/screencap-admin/users");
-		if (await isUserBlocked({ id: String(row.ownerId) }))
-			videoRow.public = false;
-		const uploadRows = row.snapshot.uploads.map((u) =>
-			snapshotToRow(u, "video_uploads"),
-		);
-		await db().transaction(async (tx) => {
+		const blocked = await isUserBlocked({ id: ownerId });
+
+		return await db().transaction(async (tx): Promise<Result> => {
+			// Lock the archive row and re-check its state, so two concurrent restores cannot both insert.
+			const [row] = await tx
+				.select()
+				.from(screencapArchivedVideos)
+				.where(eq(screencapArchivedVideos.videoId, videoId as VideoId))
+				.limit(1)
+				.for("update");
+			if (!row || row.state !== "archived")
+				return { ok: false, reason: "not_archived" };
+			const [owner] = await tx
+				.select({ id: users.id })
+				.from(users)
+				.where(eq(users.id, row.ownerId as UserId))
+				.limit(1);
+			if (!owner) return { ok: false, reason: "owner_missing" };
+			const [existing] = await tx
+				.select({ id: videos.id })
+				.from(videos)
+				.where(eq(videos.id, row.videoId))
+				.limit(1);
+			if (existing) return { ok: false, reason: "video_exists" };
+
+			// createdAt and updatedAt come back exactly as stored: an INSERT with explicit values does
+			// not trigger ON UPDATE CURRENT_TIMESTAMP. Same as the moderation restore. Snapshots written
+			// before edits and grants were added have neither key: they restore as none.
+			const snap = row.snapshot as ArchiveSnapshot;
+			const videoRow = snapshotToRow(snap.video, "videos");
+			if (blocked) videoRow.public = false;
+			const uploadRows = (snap.uploads ?? []).map((u) =>
+				snapshotToRow(u, "video_uploads"),
+			);
+			const editRows = (snap.edits ?? []).map((e) =>
+				snapshotToRow(e, "video_edits"),
+			);
+			const grantRows = (snap.grants ?? []).map((g) =>
+				snapshotToRow(g, "video_viewer_grants"),
+			);
 			await tx.insert(videos).values(videoRow as typeof videos.$inferInsert);
 			for (const u of uploadRows)
 				await tx
 					.insert(videoUploads)
 					.values(u as typeof videoUploads.$inferInsert);
+			for (const e of editRows)
+				await tx.insert(videoEdits).values(e as typeof videoEdits.$inferInsert);
+			for (const g of grantRows)
+				await tx
+					.insert(videoViewerGrants)
+					.values(g as typeof videoViewerGrants.$inferInsert);
 			await tx
 				.update(screencapArchivedVideos)
 				.set({ state: "restored", restoredAt: new Date() })
@@ -162,12 +211,19 @@ export async function restoreArchivedVideo(videoId: string): Promise<Result> {
 			await tx
 				.delete(screencapExpiryWarnings)
 				.where(eq(screencapExpiryWarnings.videoId, row.videoId));
+			return { ok: true };
 		});
-		return { ok: true };
 	} catch (error) {
 		console.error("[screencap-archive] restoreArchivedVideo failed", error);
 		return { ok: false, reason: "error" };
 	}
+}
+
+/** Drops a user's expiry warnings, so a video must get a fresh warning before it can be archived. */
+export async function clearExpiryWarningsForUser(userId: string) {
+	await db()
+		.delete(screencapExpiryWarnings)
+		.where(eq(screencapExpiryWarnings.userId, userId as UserId));
 }
 
 export async function restoreArchivedVideosForUser(

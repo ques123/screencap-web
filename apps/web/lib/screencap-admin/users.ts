@@ -13,6 +13,7 @@ import {
 } from "@cap/database/schema";
 import { and, desc, eq, isNull, like, or, sql } from "drizzle-orm";
 import {
+	clearExpiryWarningsForUser,
 	countArchivedVideosForUsers,
 	restoreArchivedVideosForUser,
 } from "@/lib/screencap-archive";
@@ -412,6 +413,14 @@ async function cancelScreencapSubscription(userId: string) {
 				console.error("[screencap-admin] Stripe cancel failed", error);
 			}
 		}
+		// Best effort: remove the customer too, so the user's email does not stay at Stripe.
+		if (row.stripeCustomerId && screencapStripeAvailable()) {
+			try {
+				await screencapStripe().customers.del(row.stripeCustomerId);
+			} catch (error) {
+				console.error("[screencap-admin] Stripe customer delete failed", error);
+			}
+		}
 		await db()
 			.delete(screencapSubscriptions)
 			.where(eq(screencapSubscriptions.userId, userId as UserId));
@@ -458,6 +467,11 @@ export async function deleteAccount(
 			failures.push("archived");
 		}
 		await cancelScreencapSubscription(userId);
+		try {
+			await clearExpiryWarningsForUser(userId);
+		} catch (error) {
+			console.error("[screencap-admin] expiry warnings not cleared", error);
+		}
 		await applyBlock(userId, a.reason ?? "Account removed");
 		let notified = false;
 		if (a.notify && a.reason)
@@ -556,6 +570,8 @@ export async function setProOverride(
 		const user = await findUser(userId);
 		if (!user) return { ok: false, error: "User not found." };
 		await upsertAdminRow(userId, { proOverride: override });
+		// A warning from before this change must not let a later archive skip a fresh warning.
+		await clearExpiryWarningsForUser(userId);
 		let restoreNote = "";
 		if (override === "pro") {
 			const r = await restoreArchivedVideosForUser(userId);

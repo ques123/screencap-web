@@ -933,6 +933,8 @@ export const screencapArchivedVideos = mysqlTable(
 		snapshot: json("snapshot").notNull().$type<{
 			video: Record<string, unknown>;
 			uploads: Record<string, unknown>[];
+			edits?: Record<string, unknown>[];
+			grants?: Record<string, unknown>[];
 		}>(),
 		state: varchar("state", { length: 16 })
 			.notNull()
