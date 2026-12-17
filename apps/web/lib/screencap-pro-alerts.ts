@@ -7,7 +7,7 @@ import { telegramAlert } from "@/lib/screencap-admin/audit";
 
 /**
  * Founder Telegram alerts for the Pro funnel (same ops chat and bot as the sign-up alerts: the
- * TELEGRAM_ALERT_* pair, @CliffTheBot). Modelled on BulkUnfollow's events-api/alerts.py:
+ * TELEGRAM_ALERT_* pair, @ScreencapCoBot). Modelled on BulkUnfollow's events-api/alerts.py:
  *
  *   👀 a free-plan user opened the upgrade screen (/dashboard/settings/plan), once per user per hour
  *   💰 a new paying customer (their subscription became live), once per transition
