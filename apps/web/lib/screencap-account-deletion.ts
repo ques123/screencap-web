@@ -262,6 +262,9 @@ async function erasePersonalData(userId: UserId, email: string) {
 				),
 			);
 		await tx.delete(comments).where(eq(comments.authorId, userId));
+		await tx
+			.delete(sharedVideos)
+			.where(eq(sharedVideos.sharedByUserId, userId));
 		await tx.delete(notifications).where(eq(notifications.recipientId, userId));
 		const convs = await tx
 			.select({ id: messengerConversations.id })
