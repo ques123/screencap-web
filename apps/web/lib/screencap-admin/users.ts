@@ -449,7 +449,7 @@ async function hasRenewingSubscription(userId: string): Promise<boolean> {
 }
 
 /** Best effort: cancels the user's Screencap Pro subscription in Stripe now and drops the row. */
-async function cancelScreencapSubscription(userId: string) {
+export async function cancelScreencapSubscription(userId: string) {
 	try {
 		const [row] = await db()
 			.select()
@@ -563,7 +563,7 @@ export async function deleteAccount(
 }
 
 /** Moves a user's archived videos into screencap_removed_videos (so the purge deletes their files). */
-async function moveArchivedToRemoved(
+export async function moveArchivedToRemoved(
 	userId: string,
 	ownerEmail: string,
 	a: ActionInput,
