@@ -107,6 +107,13 @@ function loadArt(): Promise<Art> {
 	]);
 }
 
+let artPromise: Promise<Art> | null = null;
+
+export function preloadGoodbyeArt(): Promise<Art> {
+	artPromise ??= loadArt();
+	return artPromise;
+}
+
 function edgePoint(w: number, h: number): Vec {
 	const side = Math.floor(Math.random() * 3);
 	if (side === 0) return { x: -80, y: rand(h * 0.3, h + 40) };
@@ -275,18 +282,25 @@ export function AccountGoodbye({
 		resize();
 		window.addEventListener("resize", resize);
 
-		const page = Array.from(document.body.children).filter(
-			(el): el is HTMLElement =>
-				el instanceof HTMLElement &&
-				el !== rootRef.current &&
-				el.tagName !== "SCRIPT",
-		);
-		const saved = page.map((el) => ({
+		const livePage = () =>
+			Array.from(document.body.children).filter(
+				(el): el is HTMLElement =>
+					el instanceof HTMLElement &&
+					el.isConnected &&
+					el !== rootRef.current &&
+					el.tagName !== "SCRIPT" &&
+					el.getAttribute("role") !== "dialog" &&
+					!el.hasAttribute("data-radix-focus-guard") &&
+					!el.hasAttribute("data-aria-hidden-overlay"),
+			);
+		const page = livePage();
+		const remember = (el: HTMLElement) => ({
 			transform: el.style.transform,
 			filter: el.style.filter,
 			transition: el.style.transition,
 			visibility: el.style.visibility,
-		}));
+		});
+		const saved = page.map(remember);
 		const restorePage = () =>
 			page.forEach((el, i) => {
 				const s = saved[i];
@@ -376,6 +390,13 @@ export function AccountGoodbye({
 
 		const shatter = (c: Vec, t: number) => {
 			shattered = true;
+			const now = livePage();
+			for (const el of now)
+				if (!page.includes(el)) {
+					page.push(el);
+					saved.push(remember(el));
+				}
+			const visible = now;
 			const { inner, outer } = breakPattern(c, w, h);
 			for (const poly of outer) {
 				const el = document.createElement("div");
@@ -384,7 +405,7 @@ export function AccountGoodbye({
 					.join(",");
 				const m = centroid(poly);
 				el.style.cssText = `position:absolute;inset:0;overflow:hidden;clip-path:polygon(${clip});will-change:transform,opacity;backface-visibility:hidden;transform-origin:${m.x}px ${m.y}px;`;
-				clonePage(page, el);
+				clonePage(visible, el);
 				shardHost.appendChild(el);
 				const dx = m.x - c.x;
 				const dy = m.y - c.y;
@@ -655,7 +676,10 @@ export function AccountGoodbye({
 			raf = requestAnimationFrame(frame);
 		};
 		if (reduced) begin({});
-		else loadArt().then(begin);
+		else {
+			dimPage("brightness(0.42) saturate(0.8)", 700);
+			preloadGoodbyeArt().then(begin);
+		}
 
 		return () => {
 			cancelled = true;

@@ -20,7 +20,11 @@ import { resetUser } from "@/app/utils/analytics";
 import type { DeletionState } from "@/lib/screencap-account-deletion";
 import { emailConfirmed } from "@/lib/screencap-account-deletion-rules";
 import { deleteMyAccount } from "../delete-account";
-import { AccountGoodbye, type GoodbyeOutcome } from "./AccountGoodbye";
+import {
+	AccountGoodbye,
+	type GoodbyeOutcome,
+	preloadGoodbyeArt,
+} from "./AccountGoodbye";
 
 function longDate(iso: string) {
 	return new Date(iso).toLocaleDateString(undefined, {
@@ -146,7 +150,10 @@ export function DeleteAccount({ state }: { state: DeletionState | null }) {
 						size="sm"
 						variant="destructive"
 						icon={<Trash2 className="size-4" />}
-						onClick={() => setOpen(true)}
+						onClick={() => {
+							preloadGoodbyeArt();
+							setOpen(true);
+						}}
 						disabled={admin}
 					>
 						Delete account
