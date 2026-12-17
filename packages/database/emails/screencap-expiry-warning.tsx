@@ -7,10 +7,12 @@ import {
 	DayStrip,
 	DISPLAY_FONT,
 	dateRange,
+	dayKey,
 	EmailFooter,
 	EmailHeading,
 	EmailParagraph,
 	EmailShell,
+	isValidDate,
 	KIT,
 	UpgradeButton,
 } from "./components/screencap-email-kit";
@@ -51,12 +53,18 @@ export function ScreencapExpiryWarning({
 	videos = [],
 	retentionDays = 14,
 	webUrl = "https://screencap.co",
+	sentAt,
 }: {
 	/** Kept so callers can keep passing it; the warning mentions no address. */
 	email?: string;
 	videos: ExpiryWarningVideo[];
 	retentionDays: number;
 	webUrl: string;
+	/**
+	 * When the warning goes out. The daily job expires a warned video at its next run, so nothing
+	 * expires before the day after this. Without it, every date is recorded + retentionDays.
+	 */
+	sentAt?: DateInput | null;
 }) {
 	const count = videos.length;
 	const single = count === 1;
@@ -67,12 +75,21 @@ export function ScreencapExpiryWarning({
 	const recorded = videos
 		.map((v) => v.createdAt)
 		.filter((d): d is DateInput => d != null);
-	const expires = recorded.map((d) => addDays(d, retentionDays));
+	// A video already past its retention days (its owner's Pro ended, or the account moved to Free)
+	// expires tomorrow, not on recorded + retentionDays, which has already gone.
+	const earliest = isValidDate(sentAt) ? addDays(sentAt, 1) : null;
+	const isOverdue = (d: DateInput) =>
+		earliest !== null && dayKey(addDays(d, retentionDays)) < dayKey(earliest);
+	const expires = recorded.map((d) =>
+		isOverdue(d) && earliest ? earliest : addDays(d, retentionDays),
+	);
+	const overdue = recorded.filter(isOverdue).length;
 	const recordedLong = dateRange(recorded, "long");
 	const expiresLong = dateRange(expires, "long");
 	const recordedShort = dateRange(recorded, "short");
 	const expiresShort = dateRange(expires, "short");
-	const sameDay = recordedLong !== null && !recordedLong.includes(" to ");
+	// Judged on the expiry dates: older videos recorded on different days can all expire tomorrow.
+	const sameDay = expiresLong !== null && !expiresLong.includes(" to ");
 
 	const rule = `On the free plan, videos expire ${retentionDays} days after you record them`;
 	let intro: string;
@@ -83,10 +100,17 @@ export function ScreencapExpiryWarning({
 		const stopPart = expiresLong
 			? `it expires on ${expiresLong}`
 			: "it expires tomorrow";
-		intro = `${recordedPart}${rule}, so ${stopPart}.`;
+		intro =
+			overdue > 0
+				? `${recordedPart}${rule}. Your account is on the free plan now and this video is older than that, so ${stopPart}.`
+				: `${recordedPart}${rule}, so ${stopPart}.`;
 	} else if (expiresLong) {
 		const when = sameDay ? `on ${expiresLong}` : `from ${expiresLong}`;
-		intro = `${rule}. These expire ${when}.`;
+		if (overdue === count)
+			intro = `${rule}. Your account is on the free plan now and these videos are older than that, so they expire ${when}.`;
+		else if (overdue > 0)
+			intro = `${rule}. Your account is on the free plan now and some of these videos are older than that. These expire ${when}.`;
+		else intro = `${rule}. These expire ${when}.`;
 	} else {
 		intro = `${rule}. These expire tomorrow.`;
 	}
@@ -132,7 +156,9 @@ export function ScreencapExpiryWarning({
 						leftCaption={recordedShort ? `Recorded ${recordedShort}` : null}
 						rightCaption={
 							expiresShort
-								? `Day ${retentionDays}: expires ${expiresShort}`
+								? overdue > 0
+									? `Expires ${expiresShort}`
+									: `Day ${retentionDays}: expires ${expiresShort}`
 								: `Day ${retentionDays}: expires tomorrow`
 						}
 					/>
