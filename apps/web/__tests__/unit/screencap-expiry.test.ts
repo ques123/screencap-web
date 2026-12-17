@@ -227,6 +227,7 @@ describe("runExpiry", () => {
 				},
 			],
 			retentionDays: 14,
+			sentAt: NOW,
 		});
 	});
 

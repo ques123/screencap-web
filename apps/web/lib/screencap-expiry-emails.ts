@@ -71,6 +71,8 @@ export async function sendExpiryWarningEmail(input: {
 		encrypted?: boolean;
 	}[];
 	retentionDays: number;
+	/** The job's run time: no date in the email falls before the day after it. */
+	sentAt?: Date;
 }): Promise<boolean> {
 	return sendChecked(
 		input.to,
@@ -80,6 +82,7 @@ export async function sendExpiryWarningEmail(input: {
 			videos: input.videos,
 			retentionDays: input.retentionDays,
 			webUrl: serverEnv().WEB_URL,
+			sentAt: input.sentAt ?? new Date(),
 			// No "disable this notification" link: there is no setting for this notice.
 		}) as Element,
 	);

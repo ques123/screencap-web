@@ -71,6 +71,7 @@ export type ExpiryDeps = {
 			encrypted?: boolean;
 		}[];
 		retentionDays: number;
+		sentAt: Date;
 	}) => Promise<boolean>;
 	/** Distinct owners with at least one video created before `before`. */
 	listOwnersWithVideosBefore: (before: Date) => Promise<string[]>;
@@ -408,6 +409,7 @@ export async function runExpiry(
 						encrypted: r.encrypted === true,
 					})),
 					retentionDays,
+					sentAt: now,
 				});
 				if (!ok) {
 					result.emailFailures += 1;

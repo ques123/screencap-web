@@ -38,6 +38,7 @@ const warn = async (
 		encrypted?: boolean;
 	}[],
 	retentionDays = 14,
+	sentAt?: Date,
 ) =>
 	render(
 		createElement(ScreencapExpiryWarning, {
@@ -45,6 +46,7 @@ const warn = async (
 			videos,
 			retentionDays,
 			webUrl: WEB,
+			sentAt,
 		}),
 	);
 
@@ -160,6 +162,100 @@ describe("expiry warning email", () => {
 			for (const re of [...FORBIDDEN, ...NO_COMING_BACK])
 				expect(text).not.toMatch(re);
 			expect(screencapExpiryWarningSubject(n, "x")).not.toMatch(/—/);
+		}
+	});
+});
+
+describe("expiry warning email after Pro ends", () => {
+	// The daily job runs at 02:00 UTC and expires a warned video at its next run.
+	const SENT = new Date("2026-12-17T02:00:00Z");
+
+	it("a video still inside its 14 days keeps its normal date", async () => {
+		const text = textOf(
+			await warn(
+				[{ ...vid(1, "2026-12-04T08:00:00Z"), name: "Client walkthrough" }],
+				14,
+				SENT,
+			),
+		);
+		expect(text).toContain(
+			"You recorded it on 4 December. On the free plan, videos expire 14 days after you record them, so it expires on 18 December.",
+		);
+		expect(text).toContain("Day 14: expires 18 Dec");
+		expect(text).not.toContain("free plan now");
+	});
+
+	it("one older video: says it expires tomorrow, never a date that has passed", async () => {
+		const text = textOf(
+			await warn(
+				[{ ...vid(1, "2026-10-02T08:00:00Z"), name: "Client walkthrough" }],
+				14,
+				SENT,
+			),
+		);
+		expect(text).toContain("Client walkthrough expires tomorrow");
+		expect(text).toContain(
+			"You recorded it on 2 October. On the free plan, videos expire 14 days after you record them. Your account is on the free plan now and this video is older than that, so it expires on 18 December.",
+		);
+		expect(text).toContain("Recorded 2 Oct");
+		expect(text).toContain("Expires 18 Dec");
+		expect(text).toContain(
+			"Or keep a copy yourself: download it from your library before 18 December.",
+		);
+		// recorded + 14 days = 16 October, which had already gone
+		expect(text).not.toContain("16 October");
+		expect(text).not.toContain("16 Oct");
+		expect(text).not.toContain("Day 14");
+	});
+
+	it("several older videos: one date, tomorrow", async () => {
+		const text = textOf(
+			await warn(
+				[
+					vid(1, "2026-09-10T08:00:00Z"),
+					vid(2, "2026-10-02T08:00:00Z"),
+					vid(3, "2026-11-20T08:00:00Z"),
+				],
+				14,
+				SENT,
+			),
+		);
+		expect(text).toContain(
+			"On the free plan, videos expire 14 days after you record them. Your account is on the free plan now and these videos are older than that, so they expire on 18 December.",
+		);
+		expect(text).toContain("Recorded 10 Sep to 20 Nov");
+		expect(text).toContain("Expires 18 Dec");
+		expect(text).toContain(
+			"Or keep copies yourself: download them from your library before 18 December.",
+		);
+		expect(text).not.toMatch(/24 September|16 October|4 December/);
+	});
+
+	it("older and newer videos together: the range starts tomorrow", async () => {
+		const text = textOf(
+			await warn(
+				[vid(1, "2026-10-02T08:00:00Z"), vid(2, "2026-12-05T08:00:00Z")],
+				14,
+				SENT,
+			),
+		);
+		expect(text).toContain(
+			"Your account is on the free plan now and some of these videos are older than that. These expire from 18 to 19 December.",
+		);
+		expect(text).toContain("Expires 18 to 19 Dec");
+		expect(text).not.toContain("16 October");
+	});
+
+	it("has no forbidden words or dashes", async () => {
+		const old = (i: number) => vid(i, "2026-10-02T08:00:00Z");
+		for (const videos of [
+			[old(1)],
+			[old(1), old(2)],
+			[old(1), vid(2, "2026-12-05T08:00:00Z")],
+		]) {
+			const text = textOf(await warn(videos, 14, SENT));
+			for (const re of [...FORBIDDEN, ...NO_COMING_BACK])
+				expect(text).not.toMatch(re);
 		}
 	});
 });
