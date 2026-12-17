@@ -217,6 +217,8 @@ interface ShareProps {
 	 * view is active.
 	 */
 	header?: React.ReactNode;
+	/** Owner-only notice above the side panel tabs (the Free-plan expiry card). */
+	sidebarNotice?: React.ReactNode;
 	dashboardDestination?: ShareDashboardDestination | null;
 }
 
@@ -341,6 +343,7 @@ export const Share = ({
 	canRecordMedia = false,
 	viewerSignedIn = false,
 	header,
+	sidebarNotice,
 	dashboardDestination = null,
 }: ShareProps) => {
 	const isScreenshot = data.isScreenshot === true;
@@ -742,474 +745,475 @@ export const Share = ({
 			e2ee={isE2ee}
 			keyFingerprint={data.keyFingerprint ?? null}
 		>
-		<CaptionProvider
-			videoId={data.id}
-			transcriptionStatus={transcriptionStatus}
-		>
-			<PlaybackProvider
-				videoRef={playerRef}
-				stageRef={stageRef}
-				fallbackDuration={data.duration}
+			<CaptionProvider
+				videoId={data.id}
+				transcriptionStatus={transcriptionStatus}
 			>
-				{/*
-				 * The page bar. It spans the video column AND the comments rail, so
-				 * the rail hangs beneath it the way Loom's panel hangs beneath its
-				 * top bar. Hidden (never unmounted) in timeline view, which carries
-				 * its own slim title row: the header owns dialogs and the inline
-				 * title editor, and toggling views must not discard them.
-				 */}
-				<div
-					className={clsx(
-						"shrink-0 border-b border-gray-5 bg-white px-4 lg:px-8",
-						view === "timeline" && "hidden",
-					)}
+				<PlaybackProvider
+					videoRef={playerRef}
+					stageRef={stageRef}
+					fallbackDuration={data.duration}
 				>
-					{header}
-				</div>
-
-				{/*
-				 * The two-pane shell. On desktop the page itself no longer scrolls
-				 * (see `page.tsx`): the video column scrolls inside the left pane and
-				 * the comments rail runs the full height beside it.
-				 * Phones stack the two and scroll the document as normal.
-				 */}
-				<div className="flex flex-col flex-1 min-h-0 lg:flex-row">
-					<div className="flex flex-col flex-1 min-w-0 lg:overflow-y-auto">
-						{/* Gutters live here rather than on the page, so the rail can sit
-						    flush against the viewport edge while the video stays centred
-						    inside what's left. */}
-						<div className="flex flex-col flex-1 px-4 mx-auto w-full max-w-[80rem] lg:px-8">
-							{/*
-							 * Classic: a normal page section with bottom padding. Timeline: the
-							 * card sizes itself to the video's aspect ratio (viewport-capped)
-							 * and floats in the middle of the leftover viewport — the page above
-							 * keeps this wrapper in a flex column, so flex-1 + justify-center is
-							 * all the vertical centring takes. (Desktop only; small screens keep
-							 * natural flow.)
-							 */}
-							<div
-								className={clsx(
-									view === "timeline"
-										? "mt-2 pb-6 lg:mt-0 lg:pb-0 lg:flex lg:flex-1 lg:flex-col lg:justify-center"
-										: "mt-4 pb-8",
-								)}
-							>
-								{timelineAvailable && view === "timeline" && (
-									// The top edge of the player card. It sits flush on the grid
-									// below (which carries the bottom corners and the rest of the
-									// border), so the two read as one contained, rounded unit,
-									// centred at the same width. Classic view's toggle lives under
-									// the player instead.
-									<div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-3 rounded-t-xl border border-b-0 border-gray-5 bg-white px-5">
-										<div className="flex min-w-0 items-center gap-3">
-											{dashboardDestination && (
-												<DashboardBackLink
-													destination={dashboardDestination}
-													compact
-												/>
-											)}
-											<SignedImageUrl
-												image={data.owner.image}
-												name={data.owner.name ?? "Someone"}
-												className="size-8 shrink-0 rounded-full"
-												letterClass="text-xs font-medium"
-											/>
-											<div className="min-w-0">
-												<p className="truncate text-sm font-medium leading-tight text-gray-12">
-													{videoStatus?.name ?? data.name}
-												</p>
-												<p className="truncate text-xs leading-tight text-gray-10">
-													{data.owner.name ?? "Someone"}
-													{" · "}
-													{formatTimeAgo(effectiveDate)}
-												</p>
-											</div>
-										</div>
-										<div className="flex shrink-0 items-center gap-2">
-											{/* New surface, so it carries its own explainer. Opens in a
-								    tab of its own: leaving the page would drop playback and
-								    anything half-typed in the composer. */}
-											{/* Same shell as the Player/Timeline toggle beside it —
-											    p-0.5 track, px-3 py-1 segment — so the header reads
-											    as one family of controls, not two pill dialects. */}
-											<a
-												href={TIMELINE_GUIDE_URL}
-												target="_blank"
-												rel="noreferrer"
-												title="How does the timeline work?"
-												className="inline-flex shrink-0 items-center rounded-full border border-gray-5 bg-gray-3 p-0.5 text-xs font-medium text-gray-11 transition-colors hover:text-gray-12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-9"
-											>
-												<span className="flex items-center gap-1.5 rounded-full px-3 py-1">
-													<svg
-														viewBox="0 0 16 16"
-														className="size-3.5 shrink-0 fill-current"
-														aria-hidden
-													>
-														<title>How does this work?</title>
-														<path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm0 1.2a5.3 5.3 0 1 1 0 10.6A5.3 5.3 0 0 1 8 2.7Zm0 1.6c-1.2 0-2.1.7-2.4 1.8a.6.6 0 0 0 1.15.34c.16-.55.6-.94 1.25-.94.7 0 1.2.44 1.2 1.03 0 .45-.2.73-.78 1.14-.66.47-.99.94-.96 1.72a.6.6 0 0 0 1.2-.04c-.02-.35.1-.53.53-.83.75-.53 1.21-1.08 1.21-2 0-1.25-1.02-2.22-2.4-2.22Zm0 6.05a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z" />
-													</svg>
-													<span className="hidden md:inline">
-														How does this work?
-													</span>
-												</span>
-											</a>
-											<ShareViewToggle
-												view={view}
-												onChange={setViewAndUrl}
-												// Fullscreen: a morph would rip the video out of the
-												// fullscreen element. Recording: leaving the timeline
-												// unmounts the recorder and silently discards the take.
-												disabled={stageFullscreen || timelineRecording}
-												prefetch={prefetchTimeline}
-											/>
-										</div>
-									</div>
-								)}
-
-								{/*
-								 * One grid, two arrangements. The stage below is a single JSX node
-								 * at a single tree position in both views. Only its grid placement
-								 * and its siblings change, because remounting it would tear down
-								 * the media-chrome store inside the player and restart playback.
-								 */}
-								<div
-									className={clsx(
-										"grid relative",
-										// In timeline view the grid is the body of the player card:
-										// contained, centred, bottom corners rounded (the title row
-										// above carries the top ones). Background clips to the radius
-										// on its own, so no overflow-clip — the shelf's cards must
-										// escape.
-										view === "timeline"
-											? "mx-auto w-full max-w-6xl gap-0 rounded-b-xl border border-t-0 border-gray-5 bg-white"
-											: "gap-4",
-										// One column in both views: the comments rail left the grid to
-										// become a full-height pane beside it.
-										"lg:grid-cols-1",
-									)}
-								>
-									<motion.div
-										ref={stageRef}
-										layout
-										data-morphing={morphing ? "" : undefined}
-										onLayoutAnimationStart={() => setMorphing(true)}
-										onLayoutAnimationComplete={() => setMorphing(false)}
-										transition={
-											reduceMotion
-												? { duration: 0 }
-												: {
-														type: "spring",
-														stiffness: 260,
-														damping: 32,
-														mass: 0.9,
-													}
-										}
-										className={clsx(
-											"min-w-0",
-											// Contained card, not full-bleed: the unit keeps the page's
-											// gutters and sits centred with everything else.
-											view === "timeline"
-												? "lg:col-span-full lg:row-start-1"
-												: "lg:col-start-1 lg:row-start-1",
-										)}
-									>
-										{/*
-										 * Classic: a white page card holding the video. Timeline: the
-										 * screen at the top of the card, edge to edge and squared off,
-										 * with the light chrome (strip, comments, controls) below it.
-										 */}
-										<div
-											className={clsx(
-												"overflow-visible relative transition-[border-radius] duration-300",
-												// Timeline: the screen, sized by the video's own aspect ratio
-												// (style below), so a landscape recording meets the strip
-												// with no bar of black under it. It stays dark — the screen
-												// is the one part of the card that isn't chrome, same as the
-												// black box classic view paints inside its white card. The
-												// colour is the player's dark `--background` token spelled
-												// out (a `dark` class here would restyle every overlay
-												// inside the stage).
-												// The 340px budget covers the card's own chrome (title row,
-												// strip, shelf, bar) plus page margins, so the centred card
-												// always fits the viewport — justify-center clips at the
-												// top if its content overflows.
-												// The 280px floor is desktop-only: on a phone it would beat
-												// the aspect ratio and letterbox the video away from the
-												// strip. The 65svh cap keeps a portrait video from pushing
-												// the deck below the fold; the video pillarboxes inside.
-												view === "timeline"
-													? "rounded-none bg-[hsl(224,71.4%,4.1%)] w-full max-h-[65svh] lg:min-h-[280px] lg:max-h-[calc(100vh-340px)]"
-													: "rounded-2xl border border-gray-5 bg-white aspect-video",
-											)}
-											style={
-												view === "timeline"
-													? { aspectRatio: String(stageAspect) }
-													: undefined
-											}
-										>
-											<div
-												className={
-													isScreenshot
-														? "absolute inset-3 w-[calc(100%-1.5rem)] h-[calc(100%-1.5rem)] overflow-visible rounded-xl"
-														: view === "timeline"
-															? "absolute inset-0 overflow-visible"
-															: "absolute inset-x-3 top-1/2 aspect-video -translate-y-1/2 overflow-visible rounded-xl"
-												}
-											>
-												{isScreenshot ? (
-													<ScreenshotImage
-														src={screenshotImageUrl}
-														alt={data.name}
-													/>
-												) : (
-													<ShareVideo
-														initialPlaybackUrl={initialPlaybackUrl}
-														data={shareVideoData}
-														comments={comments}
-														areChaptersDisabled={areChaptersDisabled}
-														areCaptionsDisabled={areCaptionsDisabled}
-														captionsInitiallyOff={captionsInitiallyOff}
-														// The deck under the video owns seeking, the clock and
-														// comments in timeline view; duplicating them inside the
-														// video reads as two players. Fullscreen hides the deck,
-														// so the in-video versions come back for its duration.
-														externalTimeline={
-															view === "timeline" && !stageFullscreen
-														}
-														controlsPortalEl={
-															view === "timeline" && !stageFullscreen
-																? controlsSlot
-																: null
-														}
-														areCommentStampsDisabled={
-															areCommentStampsDisabled ||
-															(view === "timeline" && !stageFullscreen)
-														}
-														areReactionStampsDisabled={
-															areReactionStampsDisabled ||
-															(view === "timeline" && !stageFullscreen)
-														}
-														chapters={aiData?.chapters ?? undefined}
-														aiGenerationStatus={aiData?.aiGenerationStatus}
-														canRetryProcessing={viewerId === data.owner.id}
-														canFinalizeDesktopSegments={
-															viewerId === data.owner.id
-														}
-															showPlaybackStatusBadge={
-																viewerId === data.owner.id
-															}
-														isEditProcessing={isEditProcessing}
-														recordingStopped={recordingStopped}
-														defaultPlaybackSpeed={defaultPlaybackSpeed}
-														viewerIsOwner={viewerId === data.owner.id}
-														callToAction={data.callToAction}
-														ref={playerRef}
-													/>
-												)}
-											</div>
-										</div>
-									</motion.div>
-
-									<AnimatePresence mode="popLayout" initial={false}>
-										{view === "classic" ? (
-											<motion.div
-												key="toolbar"
-												className="lg:col-span-full lg:row-start-2"
-												initial={{ opacity: 0 }}
-												animate={{ opacity: 1 }}
-												exit={{ opacity: 0 }}
-												transition={{ duration: reduceMotion ? 0 : 0.14 }}
-											>
-												{/*
-												 * The view toggle sits to the left under the player; the
-												 * absolute placement (desktop) keeps the toolbar pill
-												 * centred rather than pushed aside.
-												 */}
-												<div
-													className={clsx(
-														"relative",
-															showRail &&
-																railCollapsed &&
-																"lg:min-h-10 lg:px-40",
-													)}
-												>
-													{timelineAvailable && (
-														<div className="mb-3 flex justify-start lg:absolute lg:left-0 lg:top-1/2 lg:mb-0 lg:-translate-y-1/2">
-															<ShareViewToggle
-																view={view}
-																onChange={setViewAndUrl}
-																	disabled={
-																		stageFullscreen || timelineRecording
-																	}
-																prefetch={prefetchTimeline}
-															/>
-														</div>
-													)}
-													<Toolbar
-														onOptimisticComment={handleOptimisticComment}
-														onCommentSuccess={handleCommentSuccess}
-														disableComments={areCommentStampsDisabled}
-														disableReactions={areReactionStampsDisabled}
-														canRecordMedia={canRecordMedia && !isScreenshot}
-														data={data}
-													/>
-													{showRail && railCollapsed && (
-														<button
-															type="button"
-															onClick={toggleRail}
-															aria-controls={sidebarId}
-															aria-expanded={false}
-															className="hidden absolute right-0 top-1/2 items-center justify-center gap-2 -translate-y-1/2 rounded-lg border border-gray-5 bg-white h-10 px-3 text-sm font-medium text-gray-10 shadow-sm transition-colors hover:text-gray-12 lg:flex"
-														>
-															<ChevronGlyph direction="left" />
-															Show sidebar
-														</button>
-													)}
-												</div>
-											</motion.div>
-										) : (
-											// The band runs its own enter/exit; this wrapper only exists
-											// to give popLayout a motion child to pop out of the grid.
-											<motion.div
-												key="timeline"
-												className="lg:col-span-full lg:row-start-2"
-											>
-												<Suspense fallback={<TimelineSkeleton />}>
-													<TimelineView
-														comments={visibleComments}
-														videoId={data.id}
-														chapters={aiData?.chapters ?? undefined}
-														transcriptionStatus={transcriptionStatus}
-														filmstripSource={filmstripSource}
-														onOptimisticComment={handleOptimisticComment}
-														onCommentSuccess={handleCommentSuccess}
-														canRecordMedia={canRecordMedia}
-														viewerSignedIn={viewerSignedIn}
-														disableReactions={areReactionStampsDisabled}
-														onRecordingActiveChange={setTimelineRecording}
-														onControlsSlotChange={setControlsSlot}
-													/>
-												</Suspense>
-											</motion.div>
-										)}
-									</AnimatePresence>
-
-									<AnimatePresence mode="popLayout" initial={false}>
-										{view === "classic" && (
-											<motion.div
-												key="summary"
-												className="hidden lg:block lg:col-span-full lg:row-start-3"
-												initial={{ opacity: 0 }}
-												animate={{ opacity: 1 }}
-												exit={{ opacity: 0 }}
-												transition={{ duration: reduceMotion ? 0 : 0.14 }}
-											>
-												{!isScreenshot && aiLoading && (
-													<div className="p-4 animate-pulse new-card-style">
-														<div className="space-y-6">
-															<div>
-																<div className="mb-3 w-24 h-6 bg-gray-200 rounded"></div>
-																<div className="mb-4 w-32 h-3 bg-gray-100 rounded"></div>
-																<div className="space-y-3">
-																	<div className="w-full h-4 bg-gray-200 rounded"></div>
-																	<div className="w-5/6 h-4 bg-gray-200 rounded"></div>
-																	<div className="w-4/5 h-4 bg-gray-200 rounded"></div>
-																	<div className="w-full h-4 bg-gray-200 rounded"></div>
-																	<div className="w-3/4 h-4 bg-gray-200 rounded"></div>
-																</div>
-															</div>
-
-															<div>
-																<div className="mb-4 w-24 h-6 bg-gray-200 rounded"></div>
-																<div className="space-y-2">
-																	{[1, 2, 3, 4].map((i) => (
-																		<div
-																			key={i}
-																			className="flex items-center p-2"
-																		>
-																			<div className="mr-3 w-12 h-4 bg-gray-200 rounded"></div>
-																			<div className="flex-1 h-4 bg-gray-200 rounded"></div>
-																		</div>
-																	))}
-																</div>
-															</div>
-														</div>
-													</div>
-												)}
-
-												{/* Mirrors the component's own empty-state bail-out so the
-												    chunk is never fetched for a video with nothing to show. */}
-												{!isScreenshot &&
-													!aiLoading &&
-													((!isSummaryDisabled && Boolean(aiData.summary)) ||
-														(!areChaptersDisabled &&
-															(aiData.chapters?.length ?? 0) > 0)) && (
-														<SummaryChapters
-															isSummaryDisabled={isSummaryDisabled}
-															areChaptersDisabled={areChaptersDisabled}
-															handleSeek={handleSeek}
-															aiData={aiData}
-															aiLoading={aiLoading}
-														/>
-													)}
-											</motion.div>
-										)}
-									</AnimatePresence>
-								</div>
-							</div>
-						</div>
+					{/*
+					 * The page bar. It spans the video column AND the comments rail, so
+					 * the rail hangs beneath it the way Loom's panel hangs beneath its
+					 * top bar. Hidden (never unmounted) in timeline view, which carries
+					 * its own slim title row: the header owns dialogs and the inline
+					 * title editor, and toggling views must not discard them.
+					 */}
+					<div
+						className={clsx(
+							"shrink-0 border-b border-gray-5 bg-white px-4 lg:px-8",
+							view === "timeline" && "hidden",
+						)}
+					>
+						{header}
 					</div>
 
 					{/*
-					 * The comments rail. Full height, flush to the viewport edge and
-					 * scrolling independently of the video column — the panel is the
-					 * one part of this page whose usefulness is measured in vertical
-					 * space. Collapsing animates the width away; the pane stays mounted
-					 * so the open tab and scroll position survive the round trip.
+					 * The two-pane shell. On desktop the page itself no longer scrolls
+					 * (see `page.tsx`): the video column scrolls inside the left pane and
+					 * the comments rail runs the full height beside it.
+					 * Phones stack the two and scroll the document as normal.
 					 */}
-					{showRail && (
-						<aside
-							id={sidebarId}
-							className={clsx(
-								"shrink-0 px-4 pb-8 lg:p-0 lg:h-full lg:border-l lg:border-gray-5 lg:bg-white lg:overflow-hidden",
-								reduceMotion
-									? undefined
-									: "lg:transition-[width] lg:duration-300 lg:ease-out",
-								railCollapsed ? "lg:w-0" : "lg:w-[22rem] xl:w-[24rem]",
-							)}
-						>
-							<div
+					<div className="flex flex-col flex-1 min-h-0 lg:flex-row">
+						<div className="flex flex-col flex-1 min-w-0 lg:overflow-y-auto">
+							{/* Gutters live here rather than on the page, so the rail can sit
+						    flush against the viewport edge while the video stays centred
+						    inside what's left. */}
+							<div className="flex flex-col flex-1 px-4 mx-auto w-full max-w-[80rem] lg:px-8">
+								{/*
+								 * Classic: a normal page section with bottom padding. Timeline: the
+								 * card sizes itself to the video's aspect ratio (viewport-capped)
+								 * and floats in the middle of the leftover viewport — the page above
+								 * keeps this wrapper in a flex column, so flex-1 + justify-center is
+								 * all the vertical centring takes. (Desktop only; small screens keep
+								 * natural flow.)
+								 */}
+								<div
+									className={clsx(
+										view === "timeline"
+											? "mt-2 pb-6 lg:mt-0 lg:pb-0 lg:flex lg:flex-1 lg:flex-col lg:justify-center"
+											: "mt-4 pb-8",
+									)}
+								>
+									{timelineAvailable && view === "timeline" && (
+										// The top edge of the player card. It sits flush on the grid
+										// below (which carries the bottom corners and the rest of the
+										// border), so the two read as one contained, rounded unit,
+										// centred at the same width. Classic view's toggle lives under
+										// the player instead.
+										<div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-3 rounded-t-xl border border-b-0 border-gray-5 bg-white px-5">
+											<div className="flex min-w-0 items-center gap-3">
+												{dashboardDestination && (
+													<DashboardBackLink
+														destination={dashboardDestination}
+														compact
+													/>
+												)}
+												<SignedImageUrl
+													image={data.owner.image}
+													name={data.owner.name ?? "Someone"}
+													className="size-8 shrink-0 rounded-full"
+													letterClass="text-xs font-medium"
+												/>
+												<div className="min-w-0">
+													<p className="truncate text-sm font-medium leading-tight text-gray-12">
+														{videoStatus?.name ?? data.name}
+													</p>
+													<p className="truncate text-xs leading-tight text-gray-10">
+														{data.owner.name ?? "Someone"}
+														{" · "}
+														{formatTimeAgo(effectiveDate)}
+													</p>
+												</div>
+											</div>
+											<div className="flex shrink-0 items-center gap-2">
+												{/* New surface, so it carries its own explainer. Opens in a
+								    tab of its own: leaving the page would drop playback and
+								    anything half-typed in the composer. */}
+												{/* Same shell as the Player/Timeline toggle beside it —
+											    p-0.5 track, px-3 py-1 segment — so the header reads
+											    as one family of controls, not two pill dialects. */}
+												<a
+													href={TIMELINE_GUIDE_URL}
+													target="_blank"
+													rel="noreferrer"
+													title="How does the timeline work?"
+													className="inline-flex shrink-0 items-center rounded-full border border-gray-5 bg-gray-3 p-0.5 text-xs font-medium text-gray-11 transition-colors hover:text-gray-12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-9"
+												>
+													<span className="flex items-center gap-1.5 rounded-full px-3 py-1">
+														<svg
+															viewBox="0 0 16 16"
+															className="size-3.5 shrink-0 fill-current"
+															aria-hidden
+														>
+															<title>How does this work?</title>
+															<path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm0 1.2a5.3 5.3 0 1 1 0 10.6A5.3 5.3 0 0 1 8 2.7Zm0 1.6c-1.2 0-2.1.7-2.4 1.8a.6.6 0 0 0 1.15.34c.16-.55.6-.94 1.25-.94.7 0 1.2.44 1.2 1.03 0 .45-.2.73-.78 1.14-.66.47-.99.94-.96 1.72a.6.6 0 0 0 1.2-.04c-.02-.35.1-.53.53-.83.75-.53 1.21-1.08 1.21-2 0-1.25-1.02-2.22-2.4-2.22Zm0 6.05a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z" />
+														</svg>
+														<span className="hidden md:inline">
+															How does this work?
+														</span>
+													</span>
+												</a>
+												<ShareViewToggle
+													view={view}
+													onChange={setViewAndUrl}
+													// Fullscreen: a morph would rip the video out of the
+													// fullscreen element. Recording: leaving the timeline
+													// unmounts the recorder and silently discards the take.
+													disabled={stageFullscreen || timelineRecording}
+													prefetch={prefetchTimeline}
+												/>
+											</div>
+										</div>
+									)}
+
+									{/*
+									 * One grid, two arrangements. The stage below is a single JSX node
+									 * at a single tree position in both views. Only its grid placement
+									 * and its siblings change, because remounting it would tear down
+									 * the media-chrome store inside the player and restart playback.
+									 */}
+									<div
+										className={clsx(
+											"grid relative",
+											// In timeline view the grid is the body of the player card:
+											// contained, centred, bottom corners rounded (the title row
+											// above carries the top ones). Background clips to the radius
+											// on its own, so no overflow-clip — the shelf's cards must
+											// escape.
+											view === "timeline"
+												? "mx-auto w-full max-w-6xl gap-0 rounded-b-xl border border-t-0 border-gray-5 bg-white"
+												: "gap-4",
+											// One column in both views: the comments rail left the grid to
+											// become a full-height pane beside it.
+											"lg:grid-cols-1",
+										)}
+									>
+										<motion.div
+											ref={stageRef}
+											layout
+											data-morphing={morphing ? "" : undefined}
+											onLayoutAnimationStart={() => setMorphing(true)}
+											onLayoutAnimationComplete={() => setMorphing(false)}
+											transition={
+												reduceMotion
+													? { duration: 0 }
+													: {
+															type: "spring",
+															stiffness: 260,
+															damping: 32,
+															mass: 0.9,
+														}
+											}
+											className={clsx(
+												"min-w-0",
+												// Contained card, not full-bleed: the unit keeps the page's
+												// gutters and sits centred with everything else.
+												view === "timeline"
+													? "lg:col-span-full lg:row-start-1"
+													: "lg:col-start-1 lg:row-start-1",
+											)}
+										>
+											{/*
+											 * Classic: a white page card holding the video. Timeline: the
+											 * screen at the top of the card, edge to edge and squared off,
+											 * with the light chrome (strip, comments, controls) below it.
+											 */}
+											<div
+												className={clsx(
+													"overflow-visible relative transition-[border-radius] duration-300",
+													// Timeline: the screen, sized by the video's own aspect ratio
+													// (style below), so a landscape recording meets the strip
+													// with no bar of black under it. It stays dark — the screen
+													// is the one part of the card that isn't chrome, same as the
+													// black box classic view paints inside its white card. The
+													// colour is the player's dark `--background` token spelled
+													// out (a `dark` class here would restyle every overlay
+													// inside the stage).
+													// The 340px budget covers the card's own chrome (title row,
+													// strip, shelf, bar) plus page margins, so the centred card
+													// always fits the viewport — justify-center clips at the
+													// top if its content overflows.
+													// The 280px floor is desktop-only: on a phone it would beat
+													// the aspect ratio and letterbox the video away from the
+													// strip. The 65svh cap keeps a portrait video from pushing
+													// the deck below the fold; the video pillarboxes inside.
+													view === "timeline"
+														? "rounded-none bg-[hsl(224,71.4%,4.1%)] w-full max-h-[65svh] lg:min-h-[280px] lg:max-h-[calc(100vh-340px)]"
+														: "rounded-2xl border border-gray-5 bg-white aspect-video",
+												)}
+												style={
+													view === "timeline"
+														? { aspectRatio: String(stageAspect) }
+														: undefined
+												}
+											>
+												<div
+													className={
+														isScreenshot
+															? "absolute inset-3 w-[calc(100%-1.5rem)] h-[calc(100%-1.5rem)] overflow-visible rounded-xl"
+															: view === "timeline"
+																? "absolute inset-0 overflow-visible"
+																: "absolute inset-x-3 top-1/2 aspect-video -translate-y-1/2 overflow-visible rounded-xl"
+													}
+												>
+													{isScreenshot ? (
+														<ScreenshotImage
+															src={screenshotImageUrl}
+															alt={data.name}
+														/>
+													) : (
+														<ShareVideo
+															initialPlaybackUrl={initialPlaybackUrl}
+															data={shareVideoData}
+															comments={comments}
+															areChaptersDisabled={areChaptersDisabled}
+															areCaptionsDisabled={areCaptionsDisabled}
+															captionsInitiallyOff={captionsInitiallyOff}
+															// The deck under the video owns seeking, the clock and
+															// comments in timeline view; duplicating them inside the
+															// video reads as two players. Fullscreen hides the deck,
+															// so the in-video versions come back for its duration.
+															externalTimeline={
+																view === "timeline" && !stageFullscreen
+															}
+															controlsPortalEl={
+																view === "timeline" && !stageFullscreen
+																	? controlsSlot
+																	: null
+															}
+															areCommentStampsDisabled={
+																areCommentStampsDisabled ||
+																(view === "timeline" && !stageFullscreen)
+															}
+															areReactionStampsDisabled={
+																areReactionStampsDisabled ||
+																(view === "timeline" && !stageFullscreen)
+															}
+															chapters={aiData?.chapters ?? undefined}
+															aiGenerationStatus={aiData?.aiGenerationStatus}
+															canRetryProcessing={viewerId === data.owner.id}
+															canFinalizeDesktopSegments={
+																viewerId === data.owner.id
+															}
+															showPlaybackStatusBadge={
+																viewerId === data.owner.id
+															}
+															isEditProcessing={isEditProcessing}
+															recordingStopped={recordingStopped}
+															defaultPlaybackSpeed={defaultPlaybackSpeed}
+															viewerIsOwner={viewerId === data.owner.id}
+															callToAction={data.callToAction}
+															ref={playerRef}
+														/>
+													)}
+												</div>
+											</div>
+										</motion.div>
+
+										<AnimatePresence mode="popLayout" initial={false}>
+											{view === "classic" ? (
+												<motion.div
+													key="toolbar"
+													className="lg:col-span-full lg:row-start-2"
+													initial={{ opacity: 0 }}
+													animate={{ opacity: 1 }}
+													exit={{ opacity: 0 }}
+													transition={{ duration: reduceMotion ? 0 : 0.14 }}
+												>
+													{/*
+													 * The view toggle sits to the left under the player; the
+													 * absolute placement (desktop) keeps the toolbar pill
+													 * centred rather than pushed aside.
+													 */}
+													<div
+														className={clsx(
+															"relative",
+															showRail &&
+																railCollapsed &&
+																"lg:min-h-10 lg:px-40",
+														)}
+													>
+														{timelineAvailable && (
+															<div className="mb-3 flex justify-start lg:absolute lg:left-0 lg:top-1/2 lg:mb-0 lg:-translate-y-1/2">
+																<ShareViewToggle
+																	view={view}
+																	onChange={setViewAndUrl}
+																	disabled={
+																		stageFullscreen || timelineRecording
+																	}
+																	prefetch={prefetchTimeline}
+																/>
+															</div>
+														)}
+														<Toolbar
+															onOptimisticComment={handleOptimisticComment}
+															onCommentSuccess={handleCommentSuccess}
+															disableComments={areCommentStampsDisabled}
+															disableReactions={areReactionStampsDisabled}
+															canRecordMedia={canRecordMedia && !isScreenshot}
+															data={data}
+														/>
+														{showRail && railCollapsed && (
+															<button
+																type="button"
+																onClick={toggleRail}
+																aria-controls={sidebarId}
+																aria-expanded={false}
+																className="hidden absolute right-0 top-1/2 items-center justify-center gap-2 -translate-y-1/2 rounded-lg border border-gray-5 bg-white h-10 px-3 text-sm font-medium text-gray-10 shadow-sm transition-colors hover:text-gray-12 lg:flex"
+															>
+																<ChevronGlyph direction="left" />
+																Show sidebar
+															</button>
+														)}
+													</div>
+												</motion.div>
+											) : (
+												// The band runs its own enter/exit; this wrapper only exists
+												// to give popLayout a motion child to pop out of the grid.
+												<motion.div
+													key="timeline"
+													className="lg:col-span-full lg:row-start-2"
+												>
+													<Suspense fallback={<TimelineSkeleton />}>
+														<TimelineView
+															comments={visibleComments}
+															videoId={data.id}
+															chapters={aiData?.chapters ?? undefined}
+															transcriptionStatus={transcriptionStatus}
+															filmstripSource={filmstripSource}
+															onOptimisticComment={handleOptimisticComment}
+															onCommentSuccess={handleCommentSuccess}
+															canRecordMedia={canRecordMedia}
+															viewerSignedIn={viewerSignedIn}
+															disableReactions={areReactionStampsDisabled}
+															onRecordingActiveChange={setTimelineRecording}
+															onControlsSlotChange={setControlsSlot}
+														/>
+													</Suspense>
+												</motion.div>
+											)}
+										</AnimatePresence>
+
+										<AnimatePresence mode="popLayout" initial={false}>
+											{view === "classic" && (
+												<motion.div
+													key="summary"
+													className="hidden lg:block lg:col-span-full lg:row-start-3"
+													initial={{ opacity: 0 }}
+													animate={{ opacity: 1 }}
+													exit={{ opacity: 0 }}
+													transition={{ duration: reduceMotion ? 0 : 0.14 }}
+												>
+													{!isScreenshot && aiLoading && (
+														<div className="p-4 animate-pulse new-card-style">
+															<div className="space-y-6">
+																<div>
+																	<div className="mb-3 w-24 h-6 bg-gray-200 rounded"></div>
+																	<div className="mb-4 w-32 h-3 bg-gray-100 rounded"></div>
+																	<div className="space-y-3">
+																		<div className="w-full h-4 bg-gray-200 rounded"></div>
+																		<div className="w-5/6 h-4 bg-gray-200 rounded"></div>
+																		<div className="w-4/5 h-4 bg-gray-200 rounded"></div>
+																		<div className="w-full h-4 bg-gray-200 rounded"></div>
+																		<div className="w-3/4 h-4 bg-gray-200 rounded"></div>
+																	</div>
+																</div>
+
+																<div>
+																	<div className="mb-4 w-24 h-6 bg-gray-200 rounded"></div>
+																	<div className="space-y-2">
+																		{[1, 2, 3, 4].map((i) => (
+																			<div
+																				key={i}
+																				className="flex items-center p-2"
+																			>
+																				<div className="mr-3 w-12 h-4 bg-gray-200 rounded"></div>
+																				<div className="flex-1 h-4 bg-gray-200 rounded"></div>
+																			</div>
+																		))}
+																	</div>
+																</div>
+															</div>
+														</div>
+													)}
+
+													{/* Mirrors the component's own empty-state bail-out so the
+												    chunk is never fetched for a video with nothing to show. */}
+													{!isScreenshot &&
+														!aiLoading &&
+														((!isSummaryDisabled && Boolean(aiData.summary)) ||
+															(!areChaptersDisabled &&
+																(aiData.chapters?.length ?? 0) > 0)) && (
+															<SummaryChapters
+																isSummaryDisabled={isSummaryDisabled}
+																areChaptersDisabled={areChaptersDisabled}
+																handleSeek={handleSeek}
+																aiData={aiData}
+																aiLoading={aiLoading}
+															/>
+														)}
+												</motion.div>
+											)}
+										</AnimatePresence>
+									</div>
+								</div>
+							</div>
+						</div>
+
+						{/*
+						 * The comments rail. Full height, flush to the viewport edge and
+						 * scrolling independently of the video column — the panel is the
+						 * one part of this page whose usefulness is measured in vertical
+						 * space. Collapsing animates the width away; the pane stays mounted
+						 * so the open tab and scroll position survive the round trip.
+						 */}
+						{showRail && (
+							<aside
+								id={sidebarId}
 								className={clsx(
-									"lg:h-full lg:w-[22rem] xl:w-[24rem]",
-									railCollapsed && "lg:invisible",
+									"shrink-0 px-4 pb-8 lg:p-0 lg:h-full lg:border-l lg:border-gray-5 lg:bg-white lg:overflow-hidden",
+									reduceMotion
+										? undefined
+										: "lg:transition-[width] lg:duration-300 lg:ease-out",
+									railCollapsed ? "lg:w-0" : "lg:w-[22rem] xl:w-[24rem]",
 								)}
 							>
-								<Sidebar
-									sidebarId={sidebarId}
-									data={sidebarData}
-									videoSettings={videoSettings}
-									commentsData={commentsData}
-									setCommentsData={setCommentsData}
-									optimisticComments={visibleComments}
-									setOptimisticComments={setOptimisticComments}
-									handleCommentSuccess={handleCommentSuccess}
-									views={views}
-									onSeek={isScreenshot ? undefined : handleSeek}
-									isScreenshot={isScreenshot}
-									videoId={data.id}
-									aiData={aiData}
-									aiGenerationEnabled={aiGenerationAvailable}
-									recordingStopped={recordingStopped}
-									canRecordMedia={canRecordMedia}
-									onCollapse={toggleRail}
-									ref={activityRef}
-								/>
-							</div>
-						</aside>
-					)}
-				</div>
-			</PlaybackProvider>
-		</CaptionProvider>
+								<div
+									className={clsx(
+										"lg:h-full lg:w-[22rem] xl:w-[24rem]",
+										railCollapsed && "lg:invisible",
+									)}
+								>
+									<Sidebar
+										sidebarId={sidebarId}
+										topNotice={sidebarNotice}
+										data={sidebarData}
+										videoSettings={videoSettings}
+										commentsData={commentsData}
+										setCommentsData={setCommentsData}
+										optimisticComments={visibleComments}
+										setOptimisticComments={setOptimisticComments}
+										handleCommentSuccess={handleCommentSuccess}
+										views={views}
+										onSeek={isScreenshot ? undefined : handleSeek}
+										isScreenshot={isScreenshot}
+										videoId={data.id}
+										aiData={aiData}
+										aiGenerationEnabled={aiGenerationAvailable}
+										recordingStopped={recordingStopped}
+										canRecordMedia={canRecordMedia}
+										onCollapse={toggleRail}
+										ref={activityRef}
+									/>
+								</div>
+							</aside>
+						)}
+					</div>
+				</PlaybackProvider>
+			</CaptionProvider>
 		</E2eeKeyProvider>
 	);
 };

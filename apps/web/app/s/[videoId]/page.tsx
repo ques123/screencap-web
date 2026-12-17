@@ -87,6 +87,7 @@ import {
 import { isE2eeFlag } from "./_components/e2ee/key-acquisition";
 import { FinishSetupDialog } from "./_components/FinishSetupDialogLazy";
 import { LinkCopiedBanner } from "./_components/LinkCopiedBanner";
+import { OwnerExpiryCard } from "./_components/OwnerExpiryCard";
 import { PasswordOverlay } from "./_components/PasswordOverlay";
 import { PendingRecordingShare } from "./_components/PendingRecordingShare";
 import { PrivateAccessActions } from "./_components/PrivateAccessActions";
@@ -996,10 +997,29 @@ async function AuthorizedContent({
 		user.id === video.owner.id &&
 		(!user.name || !user.onboardingSteps?.organizationSetup);
 
+	// Owner on the Free plan: when this video (and others) expire. Null for everyone else. Loaded
+	// lazily, like the expired-video page, so viewers never load the plan code.
+	const ownerExpiryCard =
+		user?.id && user.id === video.owner.id
+			? await import("@/lib/screencap-video-expiry")
+					.then((m) =>
+						m.getOwnerExpiryCard({
+							ownerId: video.owner.id,
+							viewerId: user.id,
+							videoId: video.id,
+							videoCreatedAt: video.createdAt,
+						}),
+					)
+					.catch(() => null)
+			: null;
+
 	return (
 		<div className="flex flex-col flex-1 min-h-0">
 			{needsAccountSetup && <FinishSetupDialog />}
 			<Share
+				sidebarNotice={
+					ownerExpiryCard ? <OwnerExpiryCard card={ownerExpiryCard} /> : null
+				}
 				header={
 					<ShareHeader
 						data={{

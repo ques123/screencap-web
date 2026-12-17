@@ -46,6 +46,8 @@ type AiGenerationStatus =
 
 interface SidebarProps {
 	sidebarId?: string;
+	/** Owner-only notice rendered above the tabs (the Free-plan expiry card). */
+	topNotice?: React.ReactNode;
 	data: VideoData;
 	commentsData: CommentType[];
 	optimisticComments: CommentType[];
@@ -102,6 +104,7 @@ export const Sidebar = forwardRef<{ scrollToBottom: () => void }, SidebarProps>(
 	(
 		{
 			sidebarId,
+			topNotice,
 			data,
 			commentsData,
 			setCommentsData,
@@ -256,6 +259,7 @@ export const Sidebar = forwardRef<{ scrollToBottom: () => void }, SidebarProps>(
 		return (
 			<div className="bg-white rounded-2xl border border-gray-5 overflow-hidden h-[70svh] flex flex-col lg:h-full lg:rounded-none lg:border-0">
 				<div className="flex-none">
+					{topNotice}
 					<div
 						className={clsx(
 							"flex border-b border-gray-5",
