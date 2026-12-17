@@ -234,9 +234,9 @@ export function AccountGoodbye({
 
 			ctx.clearRect(0, 0, w, h);
 
-			const dim = Math.min(1, t / DARK_AT);
 			if (t < DARK_AT) {
-				ctx.fillStyle = `rgba(6,6,8,${0.15 + dim * 0.55})`;
+				const dim = Math.min(1, t / 900) * 0.72 + (t / DARK_AT) * 0.16;
+				ctx.fillStyle = `rgba(8,7,9,${dim})`;
 				ctx.fillRect(0, 0, w, h);
 			} else {
 				if (!wentDark) {
@@ -366,7 +366,7 @@ export function AccountGoodbye({
 			for (const p of particles) {
 				if (p.kind !== "smoke") continue;
 				const k = p.life / p.max;
-				ctx.fillStyle = `rgba(40,34,32,${(1 - k) * 0.42})`;
+				ctx.fillStyle = `rgba(70,58,52,${(1 - k) * 0.22})`;
 				ctx.beginPath();
 				ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
 				ctx.fill();

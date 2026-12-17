@@ -113,8 +113,8 @@ export const CliApiKeys = ({
 				<div className="space-y-1">
 					<CardTitle>Screencap CLI access</CardTitle>
 					<CardDescription>
-						API keys authenticate the Screencap CLI in environments without a browser,
-						such as CI runners and remote sandboxes. Keys created by{" "}
+						API keys authenticate the Screencap CLI in environments without a
+						browser, such as CI runners and remote sandboxes. Keys created by{" "}
 						<code>cap auth login</code> also appear here.
 					</CardDescription>
 				</div>
@@ -263,8 +263,9 @@ export const CliApiKeys = ({
 						)}
 						<p className="text-sm text-gray-11">
 							Set it as <code>CAP_API_KEY</code> (or{" "}
-							<code>CAP_AGENT_TOKEN</code>) in the environment where the Screencap CLI
-							runs, then verify with <code>cap auth status --json</code>.
+							<code>CAP_AGENT_TOKEN</code>) in the environment where the
+							Screencap CLI runs, then verify with{" "}
+							<code>cap auth status --json</code>.
 						</p>
 					</div>
 					<DialogFooter>

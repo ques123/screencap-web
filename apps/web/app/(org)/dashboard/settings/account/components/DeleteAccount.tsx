@@ -116,10 +116,10 @@ export function DeleteAccount({ state }: { state: DeletionState | null }) {
 		<>
 			<Card
 				ref={cardRef}
-				className="flex flex-col gap-4 mt-6 border-red-6 md:flex-row md:items-center md:justify-between"
+				className="flex flex-col gap-4 mt-6 border-red-200 md:flex-row md:items-center md:justify-between"
 			>
 				<div className="space-y-1">
-					<CardTitle className="text-red-11">Delete account</CardTitle>
+					<CardTitle className="text-red-600">Delete account</CardTitle>
 					<CardDescription>
 						{paying
 							? "You're paying for Pro. Cancel your subscription first, then come back here to delete your account."
@@ -182,7 +182,7 @@ export function DeleteAccount({ state }: { state: DeletionState | null }) {
 										: []),
 								].map((line) => (
 									<li key={line} className="flex gap-2 items-start">
-										<Trash2 className="size-3.5 mt-0.5 shrink-0 text-red-10" />
+										<Trash2 className="size-3.5 mt-0.5 shrink-0 text-red-500" />
 										<span>{line}</span>
 									</li>
 								))}
@@ -191,7 +191,7 @@ export function DeleteAccount({ state }: { state: DeletionState | null }) {
 								Want to keep a recording? Download it from your library first.
 							</p>
 						</div>
-						<div className="flex gap-2 items-center px-3 py-2 rounded-lg border border-red-6 bg-red-3 text-red-11">
+						<div className="flex gap-2 items-center px-3 py-2 rounded-lg border border-red-200 bg-red-50 text-red-600">
 							<AlertTriangle className="size-4 shrink-0" />
 							This can't be undone.
 						</div>
