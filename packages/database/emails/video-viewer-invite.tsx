@@ -1,18 +1,12 @@
-import { CAP_LOGO_URL } from "@cap/utils";
 import {
-	Body,
-	Container,
-	Head,
-	Heading,
-	Html,
-	Img,
-	Link,
-	Preview,
-	Section,
-	Tailwind,
-	Text,
-} from "@react-email/components";
-import Footer from "./components/Footer";
+	BrandButton,
+	EmailDocument,
+	EmailFooter,
+	EmailHeading,
+	EmailParagraph,
+	KIT,
+	LinkFallback,
+} from "./components/screencap-email-kit";
 
 export function VideoViewerInvite({
 	email,
@@ -24,46 +18,19 @@ export function VideoViewerInvite({
 	url: string;
 }) {
 	return (
-		<Html>
-			<Head />
-			<Preview>You've been invited to watch {videoName} on Screencap</Preview>
-			<Tailwind>
-				<Body className="mx-auto my-auto bg-gray-1 font-sans">
-					<Container className="mx-auto my-10 max-w-[500px] rounded border border-solid border-gray-200 px-10 py-5">
-						<Section className="mt-8">
-							<Img
-								src={CAP_LOGO_URL}
-								width="40"
-								height="40"
-								alt="Screencap"
-								className="mx-auto my-0"
-							/>
-						</Section>
-						<Heading className="mx-0 my-7 p-0 text-center text-xl font-semibold text-black">
-							You're invited to watch {videoName}
-						</Heading>
-						<Text className="text-sm leading-6 text-black">
-							Open the recording using a Screencap account with this email address:
-							{` ${email}`}. You can sign up if you don't have an account yet.
-						</Text>
-						<Section className="my-8 text-center">
-							<Link
-								className="rounded-full bg-black px-6 py-3 text-center text-[12px] font-semibold text-white no-underline"
-								href={url}
-							>
-								Watch recording
-							</Link>
-						</Section>
-						<Text className="text-sm leading-6 text-black">
-							You don't need to join the owner's organization to watch it.
-						</Text>
-						<Text className="max-w-sm flex-wrap break-words font-medium text-purple-600 no-underline">
-							{url.replace(/^https?:\/\//, "")}
-						</Text>
-						<Footer email={email} />
-					</Container>
-				</Body>
-			</Tailwind>
-		</Html>
+		<EmailDocument
+			preview={`You've been invited to watch ${videoName} on Screencap`}
+		>
+			<EmailHeading>{`You're invited to watch ${videoName}`}</EmailHeading>
+			<EmailParagraph>
+				Sign in to Screencap as{" "}
+				<strong style={{ color: KIT.navy }}>{email}</strong> to watch it. No
+				account yet? You can make one in a minute. You do not need to join the
+				owner's team.
+			</EmailParagraph>
+			<BrandButton href={url}>Watch the recording</BrandButton>
+			<LinkFallback url={url} />
+			<EmailFooter text="You get this email because the owner shared this recording with you. Not expecting it? You can ignore it." />
+		</EmailDocument>
 	);
 }

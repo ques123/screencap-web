@@ -1,4 +1,10 @@
 import { sendEmail } from "@cap/database/emails/config";
+import {
+	EmailDocument,
+	EmailFooter,
+	EmailHeading,
+	EmailParagraph,
+} from "@cap/database/emails/components/screencap-email-kit";
 
 export async function sendTestEmailTo(email: string) {
 	await sendEmail({
@@ -6,10 +12,14 @@ export async function sendTestEmailTo(email: string) {
 		subject: "Screencap test email",
 		replyTo: "email@screencap.co",
 		react: (
-			<div style={{ fontFamily: "sans-serif", fontSize: 14 }}>
-				<p>This is a test email from the Screencap admin panel.</p>
-				<p>If you can read this, email sending works.</p>
-			</div>
+			<EmailDocument preview="Email sending works">
+				<EmailHeading>Email sending works</EmailHeading>
+				<EmailParagraph margin="0">
+					This is a test email from the Screencap admin panel. If you can read
+					it, email is set up.
+				</EmailParagraph>
+				<EmailFooter text="Sent from Admin, Settings." />
+			</EmailDocument>
 		),
 	});
 }

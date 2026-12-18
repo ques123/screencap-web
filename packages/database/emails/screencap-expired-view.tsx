@@ -1,13 +1,11 @@
-import { Body, Head, Html, Preview } from "@react-email/components";
 import {
 	BODY_FONT,
-	brandFontCss,
 	type DateInput,
 	DayStrip,
 	EmailFooter,
 	EmailHeading,
 	EmailParagraph,
-	EmailShell,
+	EmailDocument,
 	isValidDate,
 	KIT,
 	longDate,
@@ -69,47 +67,39 @@ export function ScreencapExpiredView({
 	}
 
 	return (
-		<Html>
-			<Head>
-				<style>{brandFontCss(webUrl)}</style>
-			</Head>
-			<Preview>{subject}</Preview>
-			<Body style={{ margin: 0, padding: 0, backgroundColor: KIT.bg }}>
-				<EmailShell webUrl={webUrl}>
-					<EmailHeading>{`Someone tried to watch ${name}`}</EmailHeading>
-					<EmailParagraph>{intro}</EmailParagraph>
-					<DayStrip
-						count={retentionDays}
-						warnDay={false}
-						leftCaption={rec ? `Recorded ${shortDate(rec)}` : null}
-						rightCaption={exp ? `Expired ${shortDate(exp)}` : null}
-					/>
-					<EmailParagraph margin="18px 0 22px">
-						{`On the free plan, videos are available for ${retentionDays} days. On Pro, videos do not expire.`}
-					</EmailParagraph>
-					<UpgradeButton
-						href={`${webUrl}/dashboard/settings/plan?from=expired-email`}
-					/>
-					<div
-						style={{
-							marginTop: "14px",
-							fontFamily: BODY_FONT,
-							fontSize: "14px",
-							color: KIT.muted,
-						}}
-					>
-						Cancel any time.
-					</div>
-					<EmailFooter
-						text="You get this email because you own this video."
-						linkText={
-							manageNotificationsUrl ? "Disable this notification" : undefined
-						}
-						linkHref={manageNotificationsUrl}
-					/>
-				</EmailShell>
-			</Body>
-		</Html>
+		<EmailDocument webUrl={webUrl} preview={subject}>
+			<EmailHeading>{`Someone tried to watch ${name}`}</EmailHeading>
+			<EmailParagraph>{intro}</EmailParagraph>
+			<DayStrip
+				count={retentionDays}
+				warnDay={false}
+				leftCaption={rec ? `Recorded ${shortDate(rec)}` : null}
+				rightCaption={exp ? `Expired ${shortDate(exp)}` : null}
+			/>
+			<EmailParagraph margin="18px 0 22px">
+				{`On the free plan, videos are available for ${retentionDays} days. On Pro, videos do not expire.`}
+			</EmailParagraph>
+			<UpgradeButton
+				href={`${webUrl}/dashboard/settings/plan?from=expired-email`}
+			/>
+			<div
+				style={{
+					marginTop: "14px",
+					fontFamily: BODY_FONT,
+					fontSize: "14px",
+					color: KIT.muted,
+				}}
+			>
+				Cancel any time.
+			</div>
+			<EmailFooter
+				text="You get this email because you own this video."
+				linkText={
+					manageNotificationsUrl ? "Disable this notification" : undefined
+				}
+				linkHref={manageNotificationsUrl}
+			/>
+		</EmailDocument>
 	);
 }
 

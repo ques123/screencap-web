@@ -1,8 +1,6 @@
-import { Body, Head, Html, Preview } from "@react-email/components";
 import {
 	addDays,
 	BODY_FONT,
-	brandFontCss,
 	type DateInput,
 	DayStrip,
 	DISPLAY_FONT,
@@ -11,7 +9,7 @@ import {
 	EmailFooter,
 	EmailHeading,
 	EmailParagraph,
-	EmailShell,
+	EmailDocument,
 	isValidDate,
 	KIT,
 	UpgradeButton,
@@ -140,150 +138,140 @@ export function ScreencapExpiryWarning({
 	const heading = single ? `${name} expires tomorrow` : subject;
 
 	return (
-		<Html>
-			<Head>
-				<style>{brandFontCss(webUrl)}</style>
-			</Head>
-			<Preview>{subject}</Preview>
-			<Body style={{ margin: 0, padding: 0, backgroundColor: KIT.bg }}>
-				<EmailShell webUrl={webUrl}>
-					<EmailHeading>{heading}</EmailHeading>
-					<EmailParagraph margin="0 0 10px">{intro}</EmailParagraph>
-					<EmailParagraph>{effect}</EmailParagraph>
-					<DayStrip
-						count={retentionDays}
-						warnDay
-						leftCaption={recordedShort ? `Recorded ${recordedShort}` : null}
-						rightCaption={
-							expiresShort
-								? overdue > 0
-									? `Expires ${expiresShort}`
-									: `Day ${retentionDays}: expires ${expiresShort}`
-								: `Day ${retentionDays}: expires tomorrow`
-						}
-					/>
-					{single ? (
-						<div
-							style={{ height: "24px", lineHeight: "24px", fontSize: "1px" }}
-						>
-							&nbsp;
-						</div>
-					) : (
-						<table
-							role="presentation"
-							width="100%"
-							cellPadding={0}
-							cellSpacing={0}
-							border={0}
-							style={{
-								margin: "18px 0 24px",
-								borderBottom: `2px solid ${KIT.lineSoft}`,
-							}}
-						>
-							<tbody>
-								{listed.map((v) => (
-									<tr key={v.id}>
-										<td
-											style={{
-												padding: "11px 0",
-												borderTop: `2px solid ${KIT.lineSoft}`,
-												fontFamily: DISPLAY_FONT,
-												fontWeight: 800,
-												fontSize: "17px",
-												color: KIT.navy,
-											}}
-										>
-											<a
-												href={`${webUrl}/s/${v.id}`}
-												style={{
-													color: KIT.navy,
-													textDecoration: "underline",
-												}}
-											>
-												{cleanName(v.name) || "Untitled video"}
-											</a>
-										</td>
-										<td
-											align="right"
-											style={{
-												padding: "11px 0 11px 8px",
-												borderTop: `2px solid ${KIT.lineSoft}`,
-											}}
-										>
-											<span
-												style={{
-													display: "inline-block",
-													backgroundColor: KIT.sun,
-													border: `2px solid ${KIT.navy}`,
-													borderRadius: "9px",
-													padding: "1px 9px",
-													fontFamily: BODY_FONT,
-													fontSize: "13px",
-													lineHeight: "20px",
-													fontWeight: "bold",
-													color: KIT.navy,
-													whiteSpace: "nowrap",
-												}}
-											>
-												Expires tomorrow
-											</span>
-										</td>
-									</tr>
-								))}
-								{more > 0 && (
-									<tr>
-										<td
-											colSpan={2}
-											style={{
-												padding: "11px 0",
-												borderTop: `2px solid ${KIT.lineSoft}`,
-												fontFamily: BODY_FONT,
-												fontSize: "15px",
-												color: KIT.body,
-											}}
-										>
-											{`and ${more} more`}
-										</td>
-									</tr>
-								)}
-							</tbody>
-						</table>
-					)}
-					<UpgradeButton
-						href={`${webUrl}/dashboard/settings/plan?from=warning-email`}
-					/>
-					<div
-						style={{
-							marginTop: "14px",
-							fontFamily: BODY_FONT,
-							fontSize: "14px",
-							color: KIT.muted,
-						}}
-					>
-						Cancel any time.
-					</div>
-					<div
-						style={{
-							marginTop: "10px",
-							fontFamily: DISPLAY_FONT,
-							fontWeight: 800,
-							fontSize: "18px",
-							lineHeight: "24px",
-							color: KIT.accent,
-						}}
-					>
-						On Pro, videos do not expire.
-					</div>
-					{download && (
-						<EmailParagraph margin="12px 0 0">{download}</EmailParagraph>
-					)}
-					{/* No "disable" link: there is no setting for this notice. */}
-					<EmailFooter
-						text={`You get this email because you own ${single ? "this video" : "these videos"}.`}
-					/>
-				</EmailShell>
-			</Body>
-		</Html>
+		<EmailDocument webUrl={webUrl} preview={subject}>
+			<EmailHeading>{heading}</EmailHeading>
+			<EmailParagraph margin="0 0 10px">{intro}</EmailParagraph>
+			<EmailParagraph>{effect}</EmailParagraph>
+			<DayStrip
+				count={retentionDays}
+				warnDay
+				leftCaption={recordedShort ? `Recorded ${recordedShort}` : null}
+				rightCaption={
+					expiresShort
+						? overdue > 0
+							? `Expires ${expiresShort}`
+							: `Day ${retentionDays}: expires ${expiresShort}`
+						: `Day ${retentionDays}: expires tomorrow`
+				}
+			/>
+			{single ? (
+				<div style={{ height: "24px", lineHeight: "24px", fontSize: "1px" }}>
+					&nbsp;
+				</div>
+			) : (
+				<table
+					role="presentation"
+					width="100%"
+					cellPadding={0}
+					cellSpacing={0}
+					border={0}
+					style={{
+						margin: "18px 0 24px",
+						borderBottom: `2px solid ${KIT.lineSoft}`,
+					}}
+				>
+					<tbody>
+						{listed.map((v) => (
+							<tr key={v.id}>
+								<td
+									style={{
+										padding: "11px 0",
+										borderTop: `2px solid ${KIT.lineSoft}`,
+										fontFamily: DISPLAY_FONT,
+										fontWeight: 800,
+										fontSize: "17px",
+										color: KIT.navy,
+									}}
+								>
+									<a
+										href={`${webUrl}/s/${v.id}`}
+										style={{
+											color: KIT.navy,
+											textDecoration: "underline",
+										}}
+									>
+										{cleanName(v.name) || "Untitled video"}
+									</a>
+								</td>
+								<td
+									align="right"
+									style={{
+										padding: "11px 0 11px 8px",
+										borderTop: `2px solid ${KIT.lineSoft}`,
+									}}
+								>
+									<span
+										style={{
+											display: "inline-block",
+											backgroundColor: KIT.sun,
+											border: `2px solid ${KIT.navy}`,
+											borderRadius: "9px",
+											padding: "1px 9px",
+											fontFamily: BODY_FONT,
+											fontSize: "13px",
+											lineHeight: "20px",
+											fontWeight: "bold",
+											color: KIT.navy,
+											whiteSpace: "nowrap",
+										}}
+									>
+										Expires tomorrow
+									</span>
+								</td>
+							</tr>
+						))}
+						{more > 0 && (
+							<tr>
+								<td
+									colSpan={2}
+									style={{
+										padding: "11px 0",
+										borderTop: `2px solid ${KIT.lineSoft}`,
+										fontFamily: BODY_FONT,
+										fontSize: "15px",
+										color: KIT.body,
+									}}
+								>
+									{`and ${more} more`}
+								</td>
+							</tr>
+						)}
+					</tbody>
+				</table>
+			)}
+			<UpgradeButton
+				href={`${webUrl}/dashboard/settings/plan?from=warning-email`}
+			/>
+			<div
+				style={{
+					marginTop: "14px",
+					fontFamily: BODY_FONT,
+					fontSize: "14px",
+					color: KIT.muted,
+				}}
+			>
+				Cancel any time.
+			</div>
+			<div
+				style={{
+					marginTop: "10px",
+					fontFamily: DISPLAY_FONT,
+					fontWeight: 800,
+					fontSize: "18px",
+					lineHeight: "24px",
+					color: KIT.accent,
+				}}
+			>
+				On Pro, videos do not expire.
+			</div>
+			{download && (
+				<EmailParagraph margin="12px 0 0">{download}</EmailParagraph>
+			)}
+			{/* No "disable" link: there is no setting for this notice. */}
+			<EmailFooter
+				text={`You get this email because you own ${single ? "this video" : "these videos"}.`}
+			/>
+		</EmailDocument>
 	);
 }
 

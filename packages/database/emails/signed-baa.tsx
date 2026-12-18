@@ -1,17 +1,9 @@
-import { CAP_LOGO_URL } from "@cap/utils";
 import {
-	Body,
-	Container,
-	Head,
-	Heading,
-	Html,
-	Img,
-	Preview,
-	Section,
-	Tailwind,
-	Text,
-} from "@react-email/components";
-import Footer from "./components/Footer";
+	EmailDocument,
+	EmailFooter,
+	EmailHeading,
+	EmailParagraph,
+} from "./components/screencap-email-kit";
 
 export function SignedBaa({
 	email = "",
@@ -22,46 +14,19 @@ export function SignedBaa({
 	entityName: string;
 	effectiveDate: string;
 }) {
+	void email;
 	return (
-		<Html>
-			<Head />
-			<Preview>
-				Your Business Associate Agreement with Screencap is signed and active
-			</Preview>
-			<Tailwind>
-				<Body className="mx-auto my-auto bg-gray-1 font-sans">
-					<Container className="mx-auto my-10 max-w-[500px] rounded border border-solid border-gray-200 px-10 py-5">
-						<Section className="mt-8">
-							<Img
-								src={CAP_LOGO_URL}
-								width="40"
-								height="40"
-								alt="Screencap"
-								className="mx-auto my-0"
-							/>
-						</Section>
-						<Heading className="mx-0 my-7 p-0 text-center text-xl font-semibold text-black">
-							Your signed BAA is attached
-						</Heading>
-						<Text className="text-sm leading-6 text-black">
-							The Business Associate Agreement between {entityName} and Screencap
-							has been executed, effective {effectiveDate}. A
-							fully signed copy is attached to this email as a PDF for your
-							records.
-						</Text>
-						<Text className="text-sm leading-6 text-black">
-							The Signed BAA add-on is now active on your organization and bills
-							at $99/month. You can download the signed agreement at any time
-							from your organization's billing settings.
-						</Text>
-						<Text className="text-sm leading-6 text-black">
-							If anything looks wrong, just reply to this email and we'll sort
-							it out.
-						</Text>
-						<Footer email={email} />
-					</Container>
-				</Body>
-			</Tailwind>
-		</Html>
+		<EmailDocument preview="Your Business Associate Agreement with Screencap is signed and active">
+			<EmailHeading>Your signed BAA is attached</EmailHeading>
+			<EmailParagraph margin="0 0 12px">
+				{`The Business Associate Agreement between ${entityName} and Screencap is signed, effective ${effectiveDate}. The signed copy is attached as a PDF.`}
+			</EmailParagraph>
+			<EmailParagraph margin="0">
+				The Signed BAA add-on is now on for your organization and bills at $99 a
+				month. You can download the agreement any time from your organization's
+				billing settings.
+			</EmailParagraph>
+			<EmailFooter text="Anything look wrong? Reply to this email and we will sort it out." />
+		</EmailDocument>
 	);
 }

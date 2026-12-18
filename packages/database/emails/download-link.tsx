@@ -1,88 +1,129 @@
-import { CAP_LOGO_URL } from "@cap/utils";
+import type { ReactNode } from "react";
 import {
-	Body,
-	Container,
-	Head,
-	Heading,
-	Html,
-	Img,
-	Link,
-	Preview,
-	Section,
-	Tailwind,
-	Text,
-} from "@react-email/components";
-import Footer from "./components/Footer";
+	BODY_FONT,
+	DEFAULT_WEB_URL,
+	DISPLAY_FONT,
+	EmailDocument,
+	EmailFooter,
+	EmailHeading,
+	EmailParagraph,
+	KIT,
+} from "./components/screencap-email-kit";
+
+function DownloadRow({
+	href,
+	label,
+	note,
+	dark,
+}: {
+	href: string;
+	label: ReactNode;
+	note: string;
+	dark?: boolean;
+}) {
+	return (
+		<tr>
+			<td style={{ paddingBottom: "12px" }}>
+				<a
+					href={href}
+					style={{
+						display: "block",
+						backgroundColor: dark ? KIT.navy : "#ffffff",
+						backgroundImage: dark
+							? `linear-gradient(${KIT.navy},${KIT.navy})`
+							: undefined,
+						color: dark ? "#ffffff" : KIT.navy,
+						textDecoration: "none",
+						border: `3px solid ${KIT.navy}`,
+						borderBottom: `7px solid ${dark ? KIT.navyDeep : KIT.navy}`,
+						borderRadius: "16px",
+						padding: "12px 18px",
+					}}
+				>
+					<span
+						className={dark ? "sc-blend-screen" : undefined}
+						style={{ display: "block" }}
+					>
+						<span
+							className={dark ? "sc-blend-diff" : undefined}
+							style={{ display: "block" }}
+						>
+							<span
+								style={{
+									display: "block",
+									fontFamily: DISPLAY_FONT,
+									fontWeight: 800,
+									fontSize: "18px",
+									lineHeight: "22px",
+								}}
+							>
+								{label}
+							</span>
+							<span
+								style={{
+									display: "block",
+									fontFamily: BODY_FONT,
+									fontSize: "13px",
+									lineHeight: "18px",
+									opacity: 0.8,
+								}}
+							>
+								{note}
+							</span>
+						</span>
+					</span>
+				</a>
+			</td>
+		</tr>
+	);
+}
 
 export function DownloadLink({ email = "" }: { email: string }) {
+	void email;
+	const web = DEFAULT_WEB_URL;
 	return (
-		<Html>
-			<Head />
-			<Preview>Download the desktop app</Preview>
-			<Tailwind>
-				<Body className="mx-auto my-auto bg-gray-1 font-sans">
-					<Container className="mx-auto my-10 max-w-[500px] rounded border border-solid border-gray-200 px-10 py-5">
-						<Section className="mt-8">
-							<Img
-								src={CAP_LOGO_URL}
-								width="40"
-								height="40"
-								alt="Screencap"
-								className="mx-auto my-0"
-							/>
-						</Section>
-						<Heading className="mx-0 my-7 p-0 text-center text-xl font-semibold text-black">
-							Your download links are here
-						</Heading>
-						<Text className="text-sm leading-6 text-black">
-							Thanks for your interest in Screencap! Here are the download links
-							for every platform:
-						</Text>
-
-						<Section className="my-6">
-							<table cellPadding="0" cellSpacing="0" style={{ width: "100%" }}>
-								<tr>
-									<td style={{ paddingBottom: "12px" }}>
-										<Link
-											className="block w-full rounded-lg bg-black px-6 py-3 text-center text-[13px] font-semibold text-white no-underline"
-											href="https://screencap.co/download/apple-silicon"
-										>
-											Download for Mac (Apple Silicon)
-										</Link>
-									</td>
-								</tr>
-								<tr>
-									<td style={{ paddingBottom: "12px" }}>
-										<Link
-											className="block w-full rounded-lg border border-solid border-gray-300 bg-white px-6 py-3 text-center text-[13px] font-semibold text-black no-underline"
-											href="https://screencap.co/download/apple-intel"
-										>
-											Download for Mac (Intel)
-										</Link>
-									</td>
-								</tr>
-								<tr>
-									<td>
-										<Link
-											className="block w-full rounded-lg border border-solid border-gray-300 bg-white px-6 py-3 text-center text-[13px] font-semibold text-black no-underline"
-											href="https://screencap.co/download/windows"
-										>
-											Download for Windows
-										</Link>
-									</td>
-								</tr>
-							</table>
-						</Section>
-
-						<Text className="text-sm leading-6 text-black mt-4">
-							Screencap is the open source alternative to Loom. Beautiful,
-							shareable screen recordings — lightweight, powerful, and
-							privacy-focused.
-						</Text>
-						<Footer email={email} marketing={true} />
-					</Container>
-				</Body>
-			</Tailwind>
-		</Html>
+		<EmailDocument preview="Your Screencap download links">
+			<EmailHeading>Your download links</EmailHeading>
+			<EmailParagraph margin="0 0 18px">
+				Open this on the computer you want to record on and pick yours.
+			</EmailParagraph>
+			<table
+				role="presentation"
+				width="100%"
+				cellPadding={0}
+				cellSpacing={0}
+				border={0}
+				style={{ borderCollapse: "separate" }}
+			>
+				<tbody>
+					<DownloadRow
+						dark
+						href={`${web}/download/apple-silicon`}
+						label={
+							<>
+								<span style={{ color: KIT.rec }}>&#9679;</span>&nbsp; Mac with
+								Apple Silicon
+							</>
+						}
+						note="M1 or newer, macOS 13.1 or later"
+					/>
+					<DownloadRow
+						href={`${web}/download/apple-intel`}
+						label="Mac with Intel"
+						note="macOS 13.1 or later"
+					/>
+					<DownloadRow
+						href={`${web}/download/windows`}
+						label="Windows"
+						note="Windows 10 or 11"
+					/>
+				</tbody>
+			</table>
+			<EmailFooter
+				text="You get this email because you asked for the download links on"
+				linkText="screencap.co"
+				linkHref={web}
+			/>
+		</EmailDocument>
 	);
 }
