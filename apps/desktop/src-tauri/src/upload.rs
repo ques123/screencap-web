@@ -86,7 +86,9 @@ async fn await_upload_verification(
                 return Err(error);
             }
             Ok(None) => {}
-            Err(error @ AuthedApiError::InvalidAuthentication) => return Err(error),
+            Err(
+                error @ (AuthedApiError::InvalidAuthentication | AuthedApiError::RecordingNotFound),
+            ) => return Err(error),
             Err(error) => warn!(%error, "Recording verification pending; local files retained"),
         }
         tokio::select! { _ = tokio::time::sleep(Duration::from_secs(5)) => {}, _ = session.cancelled() => return Err("Upload verification cancelled; local files retained".into()) }

@@ -1378,6 +1378,18 @@ mod tests {
     }
 
     #[test]
+    fn missing_server_recording_stops_retrying_after_failed_transfer_budget() {
+        let (directory, session) = project();
+        for attempt in 1..=5 {
+            session.record_failure(&AuthedApiError::RecordingNotFound);
+            let intent = read(directory.path()).unwrap().unwrap();
+            assert_eq!(intent.failures, attempt);
+            assert_eq!(intent.retry_at.is_some(), attempt < 5);
+        }
+        assert!(directory.path().join("retained-media").exists());
+    }
+
+    #[test]
     fn server_retransfer_clears_only_cached_evidence() {
         let (directory, session) = project();
         let request = UploadVerification::segments(b"manifest", true);

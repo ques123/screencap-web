@@ -31,6 +31,8 @@ pub enum AuthedApiError {
     ReuploadRequired,
     #[error("Recording is awaiting cloud verification; local files are retained")]
     VerificationPending,
+    #[error("Screencap no longer has this recording; local files are retained")]
+    RecordingNotFound,
     #[error("AuthedApiError/Other: {0}")]
     Other(String),
 }

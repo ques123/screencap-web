@@ -431,6 +431,9 @@ pub async fn verify_recording_complete(
         })
         .await?;
     let status = response.status();
+    if status == reqwest::StatusCode::NOT_FOUND {
+        return Err(AuthedApiError::RecordingNotFound);
+    }
     let response: serde_json::Value =
         crate::upload::lifecycle::cancellable(response.json()).await??;
     if status == reqwest::StatusCode::CONFLICT
